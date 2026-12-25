@@ -1128,7 +1128,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v203</div>
+      <div id="app-version">v204</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -1958,6 +1958,7 @@ function eraseAt(pos) {
       // Remove original stroke from DOM and state
       el.remove();
       strokes = strokes.filter(s => s !== el);
+      scheduleAutoSave();
 
       // Split surviving points into contiguous segments
       const segments = [];
@@ -2360,6 +2361,7 @@ function doUndo() {
   const entry = undoStack.pop();
   deserializeCanvas(Array.isArray(entry) ? entry : entry.data);
   contentTX = 0; contentTY = 0; strokeLayer.removeAttribute('transform');
+  scheduleAutoSave();
   updateUI();
 }
 
@@ -2371,15 +2373,7 @@ function doClear() {
   
   while (strokeLayer.firstChild) strokeLayer.removeChild(strokeLayer.firstChild);
   strokes = []; contentTX = 0; contentTY = 0; strokeLayer.removeAttribute('transform'); updateUI();
-  // Save the cleared state immediately
-  if (currentSessionId) {
-    idbGet(currentSessionId).then(sess => {
-      if (!sess) return;
-      sess.strokes = serializeCanvas();
-      sess.updatedAt = Date.now();
-      idbPut(sess);
-    });
-  }
+  scheduleAutoSave();
 }
 
 // ── Lottie Export ──
@@ -2993,10 +2987,28 @@ const dbReady = new Promise((resolve, reject) => {
   };
   req.onsuccess = e => {
     _db = e.target.result;
-    migrateFromLocalStorage().then(resolve).catch(resolve);
+    migrateFromLocalStorage().then(restoreRescue).then(resolve).catch(resolve);
   };
   req.onerror = () => reject(req.error);
 });
+
+// Apply a drawing saved while the page was closing, unless a newer save exists.
+async function restoreRescue() {
+  try {
+    const rescue = JSON.parse(localStorage.getItem('uniglyph_rescue'));
+    if (rescue) {
+      await idbUpdate(rescue.id, sess => {
+        if ((sess.updatedAt || 0) >= rescue.savedAt) return;
+        sess.strokes = rescue.strokes;
+        sess.canvasColor = rescue.canvasColor;
+        sess.updatedAt = rescue.savedAt;
+      });
+    }
+    localStorage.removeItem('uniglyph_rescue');
+  } catch (err) {
+    console.warn('Could not restore the last unsaved changes:', err);
+  }
+}
 
 async function migrateFromLocalStorage() {
   try {
@@ -3034,6 +3046,24 @@ function idbPut(sess) {
     const req = _db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).put(sess);
     req.onsuccess = () => resolve();
     req.onerror  = () => reject(req.error);
+  });
+}
+// Read-modify-write in one transaction, so nothing can slip in between.
+// Resolves once the data is committed; false if the session no longer exists.
+function idbUpdate(id, change) {
+  return new Promise((resolve, reject) => {
+    const tx = _db.transaction(DB_STORE, 'readwrite');
+    const store = tx.objectStore(DB_STORE);
+    let found = false;
+    const req = store.get(id);
+    req.onsuccess = () => {
+      if (!req.result) return;
+      found = true;
+      change(req.result);
+      store.put(req.result);
+    };
+    tx.oncomplete = () => resolve(found);
+    tx.onerror = tx.onabort = () => reject(tx.error || req.error);
   });
 }
 function idbDelete(id) {
@@ -3214,6 +3244,7 @@ async function renderSessionScreen() {
 
 async function openSession(id) {
   await dbReady;
+  if (!(await flushAutoSave())) return;
   const sess = await idbGet(id);
   if (!sess) return;
   currentSessionId = id;
@@ -3230,6 +3261,7 @@ async function openSession(id) {
 
   deserializeCanvas(sess.strokes);
   setCanvasColor(sess.canvasColor || '#ffffff');
+  cancelAutoSave(); // opening a session isn't an edit
   // Migrate legacy contentOffset: bake into path coordinates and discard
   const legacyTX = sess.contentOffset ? sess.contentOffset.x : 0;
   const legacyTY = sess.contentOffset ? sess.contentOffset.y : 0;
@@ -3253,13 +3285,13 @@ async function openSession(id) {
 
 async function deleteSession(id) {
   await removeSession(id);
-  if (currentSessionId === id) currentSessionId = null;
+  if (currentSessionId === id) { cancelAutoSave(); currentSessionId = null; }
   await renderSessionScreen();
 }
 
 function updateBadge(name) {
   const el = document.getElementById('badge-text');
-  if (el) el.textContent = name || 'Unsaved session';
+  if (el) { clearTimeout(el._badgeTimer); el.textContent = name || 'Unsaved session'; }
 }
 
 async function doSaveSession(name) {
@@ -3293,23 +3325,65 @@ async function doSaveSession(name) {
   updateBadge(name);
 }
 
-// ── Auto-save (debounced 2s after last stroke) ──
+// ── Auto-save (debounced 2s after the last change) ──
+// Unsaved changes must be flushed before the canvas switches to another session:
+// a save always writes the current canvas to the current session.
 let autoSaveTimer = null;
+let hasUnsavedChanges = false;
+
 function scheduleAutoSave() {
   if (!currentSessionId) return;
+  hasUnsavedChanges = true;
   clearTimeout(autoSaveTimer);
-  const savedId = currentSessionId;
   autoSaveTimer = setTimeout(async () => {
-    if (!savedId) return;
-    const sess = await idbGet(savedId);
-    if (!sess) return;
-    sess.strokes = serializeCanvas();
-    sess.canvasColor = canvasColor;
-    sess.updatedAt = Date.now();
-    await idbPut(sess);
-    showAutoSaveBadge();
+    if (await flushAutoSave()) showAutoSaveBadge();
   }, 2000);
 }
+
+function cancelAutoSave() {
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+  hasUnsavedChanges = false;
+}
+
+// Save pending changes now. Returns false only if saving failed.
+async function flushAutoSave() {
+  if (!hasUnsavedChanges || !currentSessionId) return true;
+  cancelAutoSave();
+  // Snapshot before the first await, while the canvas still belongs to this session
+  const id = currentSessionId, data = serializeCanvas(), color = canvasColor;
+  try {
+    await idbUpdate(id, sess => {
+      sess.strokes = data;
+      sess.canvasColor = color;
+      sess.updatedAt = Date.now();
+    });
+    localStorage.removeItem('uniglyph_rescue');
+    return true;
+  } catch (err) {
+    console.error('Save failed:', err);
+    if (currentSessionId === id) hasUnsavedChanges = true;
+    showToast('Couldn’t save — storage may be full. Export your drawing.', 5000);
+    return false;
+  }
+}
+
+// Closing the tab or switching apps: save straight away. The browser may drop an
+// IndexedDB save while the page is closing, so keep a synchronous copy as well;
+// restoreRescue() applies it on the next visit if the normal save didn't land.
+function saveOnLeave() {
+  if (!hasUnsavedChanges || !currentSessionId) return;
+  try {
+    localStorage.setItem('uniglyph_rescue', JSON.stringify({
+      id: currentSessionId, strokes: serializeCanvas(), canvasColor, savedAt: Date.now()
+    }));
+  } catch (err) { /* too big for localStorage: rely on the normal save */ }
+  flushAutoSave();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveOnLeave();
+});
+window.addEventListener('pagehide', saveOnLeave);
 
 function showAutoSaveBadge() {
   const el = document.getElementById('badge-text');
@@ -3482,6 +3556,8 @@ document.getElementById('modal-confirm').addEventListener('click', async () => {
       config = CANVAS_SIZES[selectedCanvasSize];
     }
     
+    if (!(await flushAutoSave())) return;
+
     // Clear canvas and start fresh
     currentSessionId = null;
     while (strokeLayer.firstChild) strokeLayer.removeChild(strokeLayer.firstChild);
@@ -3691,14 +3767,7 @@ document.getElementById('ss-new-btn').addEventListener('click', () => {
 // Home buttons — always go back to session screen
 async function goHome() {
   closeTray();
-  if (currentSessionId && strokes.length > 0) {
-    const sess = await idbGet(currentSessionId);
-    if (sess) {
-      sess.strokes = serializeCanvas();
-      sess.updatedAt = Date.now();
-      await idbPut(sess);
-    }
-  }
+  if (!(await flushAutoSave())) return; // stay on the drawing if it can't be saved
   showSessionScreen();
 }
 document.getElementById('homeTablet').addEventListener('click', goHome);
