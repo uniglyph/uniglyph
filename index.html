@@ -73,6 +73,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="lottie_light.min.js" defer></script>
+  <script src="mp4-muxer.js" defer></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -406,7 +407,7 @@
       font-size: 12px; padding: 8px 18px; border-radius: 99px;
       opacity: 0; pointer-events: none;
       transition: opacity 0.25s, transform 0.25s;
-      z-index: 200; white-space: nowrap;
+      z-index: 10001; white-space: nowrap;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -741,6 +742,9 @@
     }
     .lp-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
     .lp-btn:active { opacity: 0.8; }
+    #lottie-preview :disabled { opacity: 0.4; cursor: default; }
+    .lp-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    #lp-speed { min-width: 0; text-align: center; }
     #lottie-preview :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     #lp-scrub { flex: 1; min-width: 0; width: auto; height: 44px; background: linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat; }
     #lp-time { font-size: 11px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -749,6 +753,7 @@
       #lp-scrub { order: -2; flex: 1 1 60%; }
       #lp-time { order: -1; }
       .lp-controls .lp-btn { flex: 1; }
+      #lp-speed { font-size: 16px; } /* stops iOS zooming in on focus */
     }
 
     /* ── Name modal ── */
@@ -1102,7 +1107,7 @@
     </button>
 <button class="more-btn full-row" id="mb-preview-lottie-btn">
       <span class="btn-title">Preview animation</span>
-      <span class="btn-sub">Play the Lottie before exporting</span>
+      <span class="btn-sub">Set speed, export MP4</span>
     </button>
 <button class="more-btn export-style full-row" id="mb-export-lottie-btn">
       <span class="btn-title">Export Lottie .json</span>
@@ -1149,8 +1154,9 @@
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
       <details id="version-history">
-        <summary>v200 — version history</summary>
+        <summary>v201 — version history</summary>
         <div class="vh-list">
+          <div class="vh-item"><span class="vh-tag">v201</span>Preview playback speed (0.25× to 4×) and Export MP4: saves the previewed animation as an H.264 video at the chosen speed, 30fps, on-device; works for drawings and opened Lottie files</div>
           <div class="vh-item"><span class="vh-tag">v200</span>Lottie preview: new Preview button plays the current drawing exactly as it will export (play/pause, scrub, replay); Import now opens Lottie .json files in the same view-only player; player bundled for offline use. Fix Lottie stroke order: later strokes now sit on top of earlier ones, matching the canvas</div>
           <div class="vh-item"><span class="vh-tag">v199</span>Fix Lottie export truncation: lower per-stroke minimum from 6 frames to 1 frame so sketches with more than ~92 strokes finish drawing within the 10-second budget (the 6-frame minimum was a leftover from v195's variable-length export and didn't fit v197's fixed 10-second design)</div>
           <div class="vh-item"><span class="vh-tag">v198</span>Lottie export round-trip fixes for Lottielab/AEUX: add identity ks layer transforms and tr shape-group transforms; modernize trim-path keyframes (only `s` per keyframe, scalar i.x/i.y) so strict importers can convert the JSON to AE-editable layers; no visual change in Lottie players</div>
@@ -1288,13 +1294,25 @@
 <div id="lottie-preview" role="dialog" aria-modal="true" aria-labelledby="lp-title" hidden>
   <div class="lp-header">
     <div class="lp-title" id="lp-title">Preview</div>
-    <button class="lp-btn" id="lp-close">Close</button>
+    <div class="lp-actions">
+      <button class="lp-btn" id="lp-mp4">Export MP4</button>
+      <button class="lp-btn" id="lp-close">Close</button>
+    </div>
   </div>
   <div id="lp-stage"><div id="lp-anim"></div></div>
   <div class="lp-controls">
     <button class="lp-btn primary" id="lp-play">Pause</button>
     <input type="range" id="lp-scrub" min="0" max="100" step="1" value="0" aria-label="Animation position">
     <span id="lp-time">0.0 / 0.0s</span>
+    <select class="lp-btn" id="lp-speed" aria-label="Playback speed">
+      <option value="0.25">0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2×</option>
+      <option value="3">3×</option>
+      <option value="4">4×</option>
+    </select>
     <button class="lp-btn" id="lp-replay">Replay</button>
   </div>
 </div>
@@ -2629,6 +2647,10 @@ const lp = {
   play:   document.getElementById('lp-play'),
   scrub:  document.getElementById('lp-scrub'),
   time:   document.getElementById('lp-time'),
+  speed:  document.getElementById('lp-speed'),
+  replay: document.getElementById('lp-replay'),
+  mp4:    document.getElementById('lp-mp4'),
+  exporting: null, // { cancelled } while an MP4 export is running
   anim: null, ended: false, resumeAfterScrub: false, returnFocus: null
 };
 
@@ -2643,7 +2665,9 @@ function lpSync() {
   const { currentFrame, totalFrames, frameRate, isPaused } = lp.anim;
   const frame = lp.ended ? totalFrames : currentFrame;
   lp.scrub.value = frame;
-  lp.time.textContent = `${(frame / frameRate).toFixed(1)} / ${(totalFrames / frameRate).toFixed(1)}s`;
+  if (lp.exporting) return; // time label shows export progress instead
+  const fps = frameRate * Number(lp.speed.value); // times reflect the chosen speed
+  lp.time.textContent = `${(frame / fps).toFixed(1)} / ${(totalFrames / fps).toFixed(1)}s`;
   lp.play.textContent = isPaused ? 'Play' : 'Pause';
 }
 
@@ -2663,6 +2687,7 @@ function openLottiePreview(data, title) {
     showToast('Could not play this animation');
     return false;
   }
+  lp.speed.value = '1';
   lp.scrub.max = data.op - data.ip;
   lp.anim.addEventListener('DOMLoaded', lpSync);
   lp.anim.addEventListener('enterFrame', lpSync);
@@ -2673,6 +2698,7 @@ function openLottiePreview(data, title) {
 }
 
 function closeLottiePreview() {
+  if (lp.exporting) lp.exporting.cancelled = true;
   if (lp.anim) { lp.anim.destroy(); lp.anim = null; }
   lp.box.innerHTML = '';
   lp.ended = false; lp.resumeAfterScrub = false;
@@ -2683,17 +2709,151 @@ function closeLottiePreview() {
 }
 
 function replayLottie() {
-  if (!lp.anim) return;
+  if (!lp.anim || lp.exporting) return;
   lp.ended = false;
   lp.anim.goToAndPlay(0, true);
   lpSync();
 }
 
 function toggleLottie() {
-  if (!lp.anim) return;
+  if (!lp.anim || lp.exporting) return;
   if (lp.ended) { replayLottie(); return; }
   if (lp.anim.isPaused) lp.anim.play(); else lp.anim.pause();
   lpSync();
+}
+
+// ── MP4 Export ──
+// Steps the previewed animation frame by frame, draws each one to a canvas and
+// encodes it on-device with WebCodecs. Length follows the chosen playback speed.
+const MP4_FPS = 30;
+
+function mp4Size(w, h) {
+  // Short side 1080, long side at most 1920 (fits H.264 level 4.0); must be even
+  const k = Math.min(1080 / Math.min(w, h), 1920 / Math.max(w, h));
+  const even = n => Math.max(16, Math.round(n * k / 2) * 2);
+  return { width: even(w), height: even(h) };
+}
+
+async function pickH264Config(size) {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) {
+    const config = { codec, ...size, bitrate: 8_000_000, framerate: MP4_FPS };
+    try {
+      if ((await VideoEncoder.isConfigSupported(config)).supported) return config;
+    } catch (err) { /* try the next profile */ }
+  }
+  return null;
+}
+
+async function drawSvgFrame(svgEl, ctx, size) {
+  const copy = svgEl.cloneNode(true);
+  copy.removeAttribute('style');
+  copy.setAttribute('width', size.width);
+  copy.setAttribute('height', size.height);
+  const url = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Frame failed to render'));
+      img.src = url;
+    });
+    ctx.fillStyle = '#ffffff'; // MP4 has no transparency
+    ctx.fillRect(0, 0, size.width, size.height);
+    ctx.drawImage(img, 0, 0, size.width, size.height);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function setExportingUi(on) {
+  [lp.play, lp.scrub, lp.speed, lp.replay].forEach(el => { el.disabled = on; });
+  lp.mp4.textContent = on ? 'Cancel' : 'Export MP4';
+}
+
+async function doExportMp4() {
+  if (!lp.anim) return;
+  if (lp.exporting) { lp.exporting.cancelled = true; return; }
+  const job = lp.exporting = { cancelled: false };
+  const anim = lp.anim;
+  const speed = Number(lp.speed.value);
+  const name = lp.title.textContent
+    .replace(/[<>:"/\\|?*\s]/g, '-').replace(/-+/g, '-')
+    .replace(/^-|-$/g, '').toLowerCase().substring(0, 50) || 'uniglyph';
+  let encoder = null;
+
+  anim.pause();
+  setExportingUi(true);
+  lp.time.textContent = 'Exporting 0%';
+  try {
+    const svgEl = lp.box.querySelector('svg');
+    const { width: w, height: h } = svgEl.viewBox.baseVal;
+    const size = mp4Size(w, h);
+    const config = await pickH264Config(size);
+    if (!config || typeof Mp4Muxer === 'undefined') {
+      showToast('MP4 export isn’t supported in this browser', 3500);
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = size.width; canvas.height = size.height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const muxer = new Mp4Muxer.Muxer({
+      target: new Mp4Muxer.ArrayBufferTarget(),
+      video: { codec: 'avc', ...size, frameRate: MP4_FPS },
+      fastStart: 'in-memory'
+    });
+    let encodeError = null;
+    encoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: err => { encodeError = err; }
+    });
+    encoder.configure(config);
+
+    const srcFps = anim.frameRate * speed;
+    const total = Math.max(1, Math.round(anim.totalFrames / srcFps * MP4_FPS));
+    for (let i = 0; i < total; i++) {
+      if (job.cancelled) return;
+      // The last video frame always shows the finished animation
+      const at = i === total - 1 ? anim.totalFrames - 0.01 : i * srcFps / MP4_FPS;
+      anim.goToAndStop(Math.min(at, anim.totalFrames - 0.01), true);
+      await drawSvgFrame(svgEl, ctx, size);
+      while (encoder.encodeQueueSize > 4 && !encodeError) await new Promise(r => setTimeout(r, 5));
+      if (encodeError) throw encodeError;
+      if (job.cancelled) return;
+      const frame = new VideoFrame(canvas, {
+        timestamp: Math.round(i * 1e6 / MP4_FPS), duration: Math.round(1e6 / MP4_FPS)
+      });
+      encoder.encode(frame, { keyFrame: i % (MP4_FPS * 2) === 0 });
+      frame.close();
+      lp.time.textContent = `Exporting ${Math.round((i + 1) / total * 100)}%`;
+    }
+    await encoder.flush();
+    if (encodeError) throw encodeError;
+    if (job.cancelled) return;
+    muxer.finalize();
+
+    const url = URL.createObjectURL(new Blob([muxer.target.buffer], { type: 'video/mp4' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `${name}.mp4`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    showToast(`MP4 exported — ${(total / MP4_FPS).toFixed(1)}s at ${speed}×`);
+  } catch (err) {
+    if (!job.cancelled) {
+      console.error('MP4 export error:', err);
+      showToast('MP4 export failed');
+    }
+  } finally {
+    if (encoder && encoder.state !== 'closed') encoder.close();
+    lp.exporting = null;
+    setExportingUi(false);
+    if (lp.anim) {
+      lp.ended = lp.anim.currentFrame >= lp.anim.totalFrames - 0.02;
+      lpSync();
+    }
+  }
 }
 
 async function doPreviewLottie() {
@@ -2704,7 +2864,13 @@ async function doPreviewLottie() {
 }
 
 lp.play.addEventListener('click', toggleLottie);
-document.getElementById('lp-replay').addEventListener('click', replayLottie);
+lp.mp4.addEventListener('click', doExportMp4);
+lp.speed.addEventListener('change', () => {
+  if (!lp.anim) return;
+  lp.anim.setSpeed(Number(lp.speed.value));
+  lpSync();
+});
+lp.replay.addEventListener('click', replayLottie);
 document.getElementById('lp-close').addEventListener('click', closeLottiePreview);
 lp.scrub.addEventListener('input', () => {
   if (!lp.anim) return;
@@ -2724,10 +2890,13 @@ lp.scrub.addEventListener('change', () => {
 window.addEventListener('keydown', e => {
   if (lp.root.hidden) return;
   e.stopPropagation();
-  if (e.key === 'Escape') { e.preventDefault(); closeLottiePreview(); }
-  else if (e.code === 'Space' && !e.target.closest('#lottie-preview button')) { e.preventDefault(); toggleLottie(); }
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (lp.exporting) lp.exporting.cancelled = true; else closeLottiePreview();
+  }
+  else if (e.code === 'Space' && !e.target.closest('#lottie-preview button, #lottie-preview select')) { e.preventDefault(); toggleLottie(); }
   else if (e.key === 'Tab') {
-    const items = [...lp.root.querySelectorAll('button, input')];
+    const items = [...lp.root.querySelectorAll('button, input, select')].filter(el => !el.disabled);
     const i = items.indexOf(document.activeElement);
     e.preventDefault();
     items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
