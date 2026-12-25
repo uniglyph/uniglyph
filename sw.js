@@ -1,4 +1,4 @@
-const CACHE = 'uniglyph-v202';
+const CACHE = 'uniglyph-v203';
 const ASSETS = [
   './',
   './index.html',

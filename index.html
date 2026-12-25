@@ -940,7 +940,7 @@
   </div>
   <div class="sidebar-section">
     <button class="action-btn export-btn" id="exportTablet">Export<br>Layers<br>.zip</button>
-    <button class="action-btn" id="previewLottieTablet" style="margin-top:6px;height:44px;font-size:8.5px;line-height:1.5">Preview<br>Lottie</button>
+    <button class="action-btn" id="previewLottieTablet" style="margin-top:6px;font-size:8.5px">Playback</button>
     <button class="action-btn export-btn" id="exportLottieTablet" style="margin-top:6px">Export<br>Lottie<br>.json</button>
   </div>
 </aside>
@@ -1081,7 +1081,7 @@
       <span class="btn-sub">Download SVG layers</span>
     </button>
 <button class="more-btn full-row" id="mb-preview-lottie-btn">
-      <span class="btn-title">Preview animation</span>
+      <span class="btn-title">Playback</span>
       <span class="btn-sub">Set speed, export MP4</span>
     </button>
 <button class="more-btn export-style full-row" id="mb-export-lottie-btn">
@@ -1128,7 +1128,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v202</div>
+      <div id="app-version">v203</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -1150,7 +1150,7 @@
 <div class="modal-backdrop" id="name-modal">
   <div class="modal">
     <div class="modal-title" id="modal-title">Name your session</div>
-    <input type="text" id="modal-input" placeholder="e.g. Birthday Card" maxlength="40">
+    <input type="text" id="modal-input" placeholder="Session name" maxlength="40">
     
     <div id="modal-canvas-section" style="margin-top: 16px;">
       <div style="font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; margin-bottom: 12px; color: #1c1917;">Canvas Size</div>
@@ -2765,10 +2765,10 @@ async function doExportMp4() {
 }
 
 async function doPreviewLottie() {
-  if (!strokes.length) { showToast('Nothing to preview'); return; }
+  if (!strokes.length) { showToast('Nothing to play'); return; }
   if (!canvasConfig) { showToast('No canvas size set'); return; }
   const sess = currentSessionId ? await idbGet(currentSessionId) : null;
-  openLottiePreview(buildLottie(), (sess && sess.name) || 'Preview');
+  openLottiePreview(buildLottie(), (sess && sess.name) || 'Playback');
 }
 
 lp.play.addEventListener('click', toggleLottie);
@@ -3376,6 +3376,43 @@ function hideSessionScreen() {
 // Name modal
 let modalMode = 'save'; // 'save' | 'new' | 'rename'
 let modalTargetId = null;
+
+// ── Session ideas ──
+// Drawing prompts suggested as the name of each new session. The suggestion is
+// used as the name if nothing is typed. Add, remove or edit ideas freely (40 characters max).
+const SESSION_IDEAS = [
+  'Birthday Cake', 'Balloon Bouquet', 'Party Hat Parade', 'Cupcake Tower', 'Gift Box Surprise', 'Confetti Shower', 'Birthday Bear', 'Candle Wishes',
+  'Fox in a Scarf', 'Sleepy Cat', 'Dancing Frog', 'Bear with Honey', 'Owl at Midnight', 'Penguin Family', 'Rabbit Tea Party', 'Hedgehog Hug', 'Whale Song', 'Elephant Shower', 'Sloth on a Branch', 'Puppy Love', 'Snail Mail', 'Otters Holding Hands', 'Giraffe in Clouds', 'Lazy Octopus', 'Curious Raccoon', 'Goose on the Loose',
+  'Wildflower Bouquet', 'Potted Cactus', 'Mushroom Village', 'Sunflower Field', 'Autumn Leaves', 'Cherry Blossoms', 'Monstera Leaf', 'Tulip Garden', 'Lavender Bundle', 'Old Oak Tree', 'Fern Forest', 'Lily Pond', 'Windowsill Herbs', 'Dandelion Wish',
+  'Mountain Sunrise', 'Desert Night', 'Rainy Window', 'Cabin in the Snow', 'Lighthouse', 'Starry Campfire', 'Ocean Waves', 'Rainbow Hills', 'Moonlit Lake', 'Island Getaway', 'City Rooftops', 'Country Road', 'Northern Lights', 'Foggy Harbor',
+  'Coffee and Croissant', 'Ramen Bowl', 'Ice Cream Cone', 'Fruit Basket', 'Stack of Pancakes', 'Taco Tuesday', 'Tea for Two', 'Lemon Slices', 'Picnic Spread', 'Strawberry Jam', 'Pizza Slice', 'Bubble Tea',
+  'Snowman Friends', 'Cozy Mittens', 'Jack-o-Lantern', 'Spring Chicks', 'Beach Umbrella', 'Holiday Wreath', 'Valentine Heart', 'Harvest Moon', 'Hot Cocoa', 'Kite Day', 'Fireworks', 'Snow Globe',
+  'Hot Air Balloon', 'Bicycle Ride', 'Paper Airplane', 'Sailboat', 'Camper Van', 'Little Rocket', 'Train Journey', 'Message in a Bottle',
+  'Love Letter', 'Thank You Flowers', 'Warm Hug', 'New Home', 'Baby Booties', 'Wedding Bells', 'Best Friends', 'Get Well Soup', 'Good Luck Clover', 'Bon Voyage',
+  'Stack of Books', 'Record Player', 'Vintage Camera', 'Rubber Boots', 'Favorite Mug', 'Desk Lamp', 'Teapot', 'Wind Chimes', 'Bird House', 'Treasure Map',
+  'Friendly Dragon', 'Tiny Robot', 'Mermaid Lagoon', 'Castle in the Clouds', 'Gentle Giant', 'Garden Gnome', 'Space Picnic', 'Moon Rabbit'
+];
+let suggestedName = '';
+
+// Work through a shuffled list, remembered between visits, so no idea repeats
+// until every one has come up.
+function nextSessionIdea() {
+  const last = suggestedName;
+  let queue = [];
+  try { queue = JSON.parse(localStorage.getItem('uniglyph_ideaQueue')) || []; } catch (err) { /* start fresh */ }
+  queue = Array.isArray(queue) ? queue.filter(idea => SESSION_IDEAS.includes(idea)) : [];
+  if (!queue.length) {
+    queue = SESSION_IDEAS.filter(idea => idea !== last);
+    for (let i = queue.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [queue[i], queue[j]] = [queue[j], queue[i]];
+    }
+  }
+  const idea = queue.pop();
+  try { localStorage.setItem('uniglyph_ideaQueue', JSON.stringify(queue)); } catch (err) { /* storage unavailable */ }
+  return idea;
+}
+
 function openNameModal(mode, defaultVal) {
   modalMode = mode;
   const titles = {
@@ -3391,6 +3428,8 @@ function openNameModal(mode, defaultVal) {
   document.getElementById('modal-title').textContent = titles[mode] || 'Name your session';
   document.getElementById('modal-confirm').textContent = confirmLabels[mode] || 'Confirm';
   document.getElementById('modal-input').value = defaultVal || '';
+  suggestedName = mode === 'new' ? nextSessionIdea() : suggestedName;
+  document.getElementById('modal-input').placeholder = mode === 'new' ? suggestedName : 'Session name';
   document.getElementById('modal-canvas-section').style.display = mode === 'rename' ? 'none' : '';
   document.getElementById('name-modal').classList.add('open');
   setTimeout(() => document.getElementById('modal-input').focus(), 200);
@@ -3424,7 +3463,8 @@ function closeNameModal() {
 
 document.getElementById('modal-cancel').addEventListener('click', closeNameModal);
 document.getElementById('modal-confirm').addEventListener('click', async () => {
-  const name = document.getElementById('modal-input').value.trim();
+  const typed = document.getElementById('modal-input').value.trim();
+  const name = typed || (modalMode === 'new' ? suggestedName : '');
   if (!name) { document.getElementById('modal-input').focus(); return; }
 
   if (modalMode === 'new') {
