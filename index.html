@@ -122,6 +122,18 @@
       }
     }
 
+    /* Zoom percentage, top right; fades out shortly after zooming stops */
+    #zoom-indicator {
+      position: fixed; z-index: 20;
+      top: calc(env(safe-area-inset-top, 0px) + 16px);
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
+      padding: 6px 12px; border-radius: 99px;
+      background: var(--ink); color: var(--paper);
+      font-size: 12px; font-variant-numeric: tabular-nums; white-space: pre;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    #zoom-indicator.show { opacity: 1; }
+
     #zoom-layer {
       position: absolute; inset: 0;
       width: 100%; height: 100%;
@@ -605,47 +617,10 @@
       background: var(--accent);
     }
 
-    /* Version history (collapsible, sits under storage indicator) */
-    #version-history {
+    #app-version {
       margin-top: 10px;
       font-size: 11px;
       color: var(--ink-muted);
-    }
-    #version-history summary {
-      cursor: pointer;
-      user-select: none;
-      list-style: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 2px 0;
-    }
-    #version-history summary::-webkit-details-marker { display: none; }
-    #version-history summary::before {
-      content: '▸';
-      font-size: 9px;
-      display: inline-block;
-      transition: transform 0.15s;
-    }
-    #version-history[open] summary::before { transform: rotate(90deg); }
-    .vh-list {
-      margin-top: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      max-width: 300px;
-    }
-    .vh-item {
-      font-size: 10px;
-      line-height: 1.5;
-      display: flex;
-      gap: 8px;
-    }
-    .vh-tag {
-      font-family: 'DM Mono', monospace;
-      color: var(--ink);
-      flex-shrink: 0;
-      min-width: 34px;
     }
 
     /* New session button responsive */
@@ -1153,73 +1128,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <details id="version-history">
-        <summary>v201 — version history</summary>
-        <div class="vh-list">
-          <div class="vh-item"><span class="vh-tag">v201</span>Preview playback speed (0.25× to 4×) and Export MP4: saves the previewed animation as an H.264 video at the chosen speed, 30fps, on-device; works for drawings and opened Lottie files</div>
-          <div class="vh-item"><span class="vh-tag">v200</span>Lottie preview: new Preview button plays the current drawing exactly as it will export (play/pause, scrub, replay); Import now opens Lottie .json files in the same view-only player; player bundled for offline use. Fix Lottie stroke order: later strokes now sit on top of earlier ones, matching the canvas</div>
-          <div class="vh-item"><span class="vh-tag">v199</span>Fix Lottie export truncation: lower per-stroke minimum from 6 frames to 1 frame so sketches with more than ~92 strokes finish drawing within the 10-second budget (the 6-frame minimum was a leftover from v195's variable-length export and didn't fit v197's fixed 10-second design)</div>
-          <div class="vh-item"><span class="vh-tag">v198</span>Lottie export round-trip fixes for Lottielab/AEUX: add identity ks layer transforms and tr shape-group transforms; modernize trim-path keyframes (only `s` per keyframe, scalar i.x/i.y) so strict importers can convert the JSON to AE-editable layers; no visual change in Lottie players</div>
-          <div class="vh-item"><span class="vh-tag">v197</span>Lottie export length pinned to 10 seconds total (trailing 0.8s hold included): every export is exactly 600 frames at 60fps; strokes are scaled proportionally to fit the ~9.2s draw budget while preserving relative timing; removes PLAYBACK_SPEED multiplier</div>
-          <div class="vh-item"><span class="vh-tag">v195</span>Lottie export tweaks: drop "-lottie" from filename (now just sessionName.json); add 3x PLAYBACK_SPEED multiplier so animations play three times faster than the original draw time while keeping per-stroke proportions</div>
-          <div class="vh-item"><span class="vh-tag">v194</span>Import overhaul: accept raw .svg files in addition to .zip; detect canvas size from imported file's width/height/viewBox; match against presets or fall back to custom; store canvasConfig on imported session; remove broken screen-pixel scaling (paths were rendering invisibly tiny)</div>
-          <div class="vh-item"><span class="vh-tag">v193</span>Code hygiene: remove debug console.log/error around new-session button; fix showToast to accept duration param; fix --ink-lighter to --ink-muted; rename SVG logo classes st0/st1/st2 to logo-fill-dark/main/light</div>
-          <div class="vh-item"><span class="vh-tag">v192</span>Pre-store cleanup: relative paths in SW and manifest (Vercel-portable); remove duplicated CSS; declare undeclared globals (zoomAngle, modalTargetId, zoom-indicator throttle); fix session-name XSS; delete dead code (doRedo/redoStack, content-move helpers, abandoned rotation state)</div>
-          <div class="vh-item"><span class="vh-tag">v191</span>Fix CSS vendor prefix warnings: add standard appearance and user-select alongside -webkit- prefixes</div>
-          <div class="vh-item"><span class="vh-tag">v190</span>Rotate selected paths: blue handle above selection bbox; drag to rotate around centroid; bakes rotation into path coordinates on release</div>
-          <div class="vh-item"><span class="vh-tag">v189</span>Lottie export: chain strokes back-to-back with no gaps; keep per-stroke draw duration for natural feel</div>
-          <div class="vh-item"><span class="vh-tag">v188</span>Fix mobile canvas color button: embed color input directly inside label so iOS tap hits input natively; no programmatic click needed</div>
-          <div class="vh-item"><span class="vh-tag">v187</span>Mobile canvas color: Canvas button in more tray opens iOS native color picker to set background color</div>
-          <div class="vh-item"><span class="vh-tag">v186</span>Lottie JSON export: per-stroke trim path animation with real timestamps; SVG path to bezier conversion; background color layer; Export Lottie button on desktop and mobile</div>
-          <div class="vh-item"><span class="vh-tag">v185</span>Fix thumbnail: use in-memory canvasColor for current session so it updates immediately; background fills full thumbnail via oversized rect</div>
-          <div class="vh-item"><span class="vh-tag">v184</span>Fix canvas color swatch: hide native color input with absolute positioning so only the circle shows</div>
-          <div class="vh-item"><span class="vh-tag">v183</span>Canvas color swatch: show circle only, no label</div>
-          <div class="vh-item"><span class="vh-tag">v182</span>Canvas background color: single color swatch in Canvas sidebar section; saved per session; reflected in thumbnails</div>
-          <div class="vh-item"><span class="vh-tag">v181</span>Mobile toolbar horizontal scroll: overflow-x auto with hidden scrollbar so all tool buttons are reachable; flex-shrink: 0 prevents button compression</div>
-          <div class="vh-item"><span class="vh-tag">v180</span>Delete selected paths: pressing Erase while paths are selected removes them with undo support instead of switching to eraser mode</div>
-          <div class="vh-item"><span class="vh-tag">v179</span>Corner smoothing: replace Chaikin point insertion with centroid control point in smoothPoints — sharp corners (>45°) use prev/curr/next centroid as bezier control, rounding peak without adding points or causing flip artifacts</div>
-          <div class="vh-item"><span class="vh-tag">v178</span>Corner-only Chaikin: detect sharp direction changes (>45°) and apply Chaikin subdivision only in those regions; smooth runs untouched, keeping point counts low</div>
-          <div class="vh-item"><span class="vh-tag">v177</span>Chaikin corner-cutting: apply 2-iteration corner smoothing on stroke lift to eliminate sharp corners at direction reversals (e.g. letter m peaks)</div>
-          <div class="vh-item"><span class="vh-tag">v176</span>Restrict drawing to canvas bounds: startStroke ignores touches outside canvas; continueStroke skips out-of-bounds points; eraser/select/lasso unrestricted</div>
-          <div class="vh-item"><span class="vh-tag">v175</span>Fix out-of-bounds stroke visibility: also set SVG overflow to visible in eraser/select/lasso modes (SVG clips its own viewBox content by default)</div>
-          <div class="vh-item"><span class="vh-tag">v174</span>Add missing version history entries v167–v173 to version history widget so SW detects HTML changes on each push</div>
-          <div class="vh-item"><span class="vh-tag">v173</span>Fix SW update propagation: network-first fetch strategy for HTML navigation requests so index.html is always fresh from the network</div>
-          <div class="vh-item"><span class="vh-tag">v172</span>Auto-unregister stale SW registrations from wrong scopes on page load; prevents duplicate SW conflict across devices</div>
-          <div class="vh-item"><span class="vh-tag">v171</span>Remove dim overlay; out-of-bounds strokes now simply appear in eraser/select/lasso modes with no surrounding shadow</div>
-          <div class="vh-item"><span class="vh-tag">v170</span>Canvas overflow reveal: switching to Eraser, Move, or Lasso removes canvas clip and dims surrounding area so out-of-bounds strokes are visible and reachable</div>
-          <div class="vh-item"><span class="vh-tag">v169</span>Recolor selected paths: tapping a color swatch while in Move mode with a selection recolors all selected paths; color tray stays open on mobile during selection</div>
-          <div class="vh-item"><span class="vh-tag">v168</span>Area-grab for Move mode: tap anywhere within the selection bounding box (+ 30px padding) to start dragging the group</div>
-          <div class="vh-item"><span class="vh-tag">v167</span>Lasso multi-select: dedicated button below Move; freehand dashed lasso; ray-casting point-in-polygon test; auto-switches to Move after selection; multi-path move and bake</div>
-          <div class="vh-item"><span class="vh-tag">v166</span>Individual path selection: tap to select (blue halo highlight), drag to move, tap empty space to deselect; bakes offset on release; undo/redo supported</div>
-          <div class="vh-item"><span class="vh-tag">v165</span>Fix artifact on curved self-intersecting strokes: replace greedy direction-reversal while loop with single-point check at 135° threshold</div>
-          <div class="vh-item"><span class="vh-tag">v164</span>Return key in name modal now only dismisses keyboard; session creation requires explicit tap of Create button</div>
-          <div class="vh-item"><span class="vh-tag">v163</span>Dismiss iOS keyboard on modal close: blur input in closeNameModal and on Enter key</div>
-          <div class="vh-item"><span class="vh-tag">v162</span>Strip phantom lift points: two-pass filter in endStroke — large jump detection then direction-reversal detection</div>
-          <div class="vh-item"><span class="vh-tag">v161</span>Fix flat stroke ends and crossed-endpoint artifact: remove trailing L command from smoothPoints, ending paths at the final Q midpoint instead</div>
-          <div class="vh-item"><span class="vh-tag">v160</span>Migrate storage from localStorage (5 MB) to IndexedDB; per-session writes; storage indicator uses navigator.storage.estimate()</div>
-          <div class="vh-item"><span class="vh-tag">v159</span>Bake Move tool offset into path d attributes on drag end; export/import coordinates are now 1:1</div>
-          <div class="vh-item"><span class="vh-tag">v158</span>Fix draw/erase coordinate offset after using Move tool</div>
-          <div class="vh-item"><span class="vh-tag">v157</span>Move tool icon changed to cursor arrow</div>
-          <div class="vh-item"><span class="vh-tag">v156</span>Add Move tool: drag all canvas content as a unit; clamped to canvas; persisted per session; undo/redo support</div>
-          <div class="vh-item"><span class="vh-tag">v155</span>Remove toast when clearing the canvas</div>
-          <div class="vh-item"><span class="vh-tag">v154</span>Hide canvas size selector in rename modal; fix confirm button label per mode</div>
-          <div class="vh-item"><span class="vh-tag">v153</span>Fix canvas centering on new session create: same hideSessionScreen-first + rAF pattern</div>
-          <div class="vh-item"><span class="vh-tag">v152</span>Fix canvas centering on session open: re-run positionFrame after layout settles via rAF</div>
-          <div class="vh-item"><span class="vh-tag">v151</span>Canvas always opens centered at 1:1 zoom; fix positionFrame running before canvas-area is visible</div>
-          <div class="vh-item"><span class="vh-tag">v150</span>Fix iOS status bar color bleed: match home screen background to canvas area (paper-warm)</div>
-          <div class="vh-item"><span class="vh-tag">v149</span>Fix iOS status bar color bleed: force GPU layer on session screen via translateZ(0)</div>
-          <div class="vh-item"><span class="vh-tag">v148</span>Fix iOS status bar color bleed: hide canvas-area entirely when session screen is visible</div>
-          <div class="vh-item"><span class="vh-tag">v147</span>Fix iOS status bar color bleed on return to home; drop GPU layer on session screen</div>
-          <div class="vh-item"><span class="vh-tag">v146</span>Hide mobile toolbar on home/session screen</div>
-          <div class="vh-item"><span class="vh-tag">v145</span>Remove toast on new session creation; fix update toast position below iOS status bar</div>
-          <div class="vh-item"><span class="vh-tag">v144</span>Fix tray visible on desktop; close tray on orientation change; safe-area toolbar fix; canvas cropped to frame</div>
-          <div class="vh-item"><span class="vh-tag">v143</span>Added version history widget on home page</div>
-          <div class="vh-item"><span class="vh-tag">v142</span>Mobile toolbar z-index fix; toolbar visible on iPhone Safari</div>
-          <div class="vh-item"><span class="vh-tag">v139</span>Pinch-to-zoom on all canvases (0.25×–8×)</div>
-          <div class="vh-item"><span class="vh-tag">v137</span>Session management, distance-based sampling, export</div>
-          <div class="vh-item"><span class="vh-tag">v132</span>Coordinate system overhaul (ViewBox)</div>
-        </div>
-      </details>
+      <div id="app-version">v202</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -1453,10 +1362,9 @@ function showZoomIndicator() {
 function resetZoom() {
   zoomScale = 1; zoomX = 0; zoomY = 0; zoomAngle = 0;
   applyZoom();
-  showZoomIndicator();
   document.getElementById('zoom-reset').classList.remove('show');
 }
-document.getElementById('zoom-reset').addEventListener('click', resetZoom);
+document.getElementById('zoom-reset').addEventListener('click', () => { resetZoom(); showZoomIndicator(); });
 
 // ── Single-path selection helpers ──
 
@@ -2209,6 +2117,7 @@ canvasArea.addEventListener('touchmove', e => {
 canvasArea.addEventListener('touchend', e => {
   if (e.touches.length < 2 && isPinching) {
     isPinching = false;
+    showZoomIndicator(); // updates are throttled while pinching, so show the final value
     return;
   }
   endStroke(e);
@@ -2241,7 +2150,6 @@ canvasArea.addEventListener('wheel', e => {
     zoomY -= e.deltaY;
     clampPan();
     applyZoom();
-    showZoomIndicator();
   }
 }, { passive: false });
 svg.addEventListener('mousemove', e => {
