@@ -1,8 +1,9 @@
-const CACHE = 'uniglyph-v199';
+const CACHE = 'uniglyph-v200';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './lottie_light.min.js',
   './icon.png',
   './icon-192.png',
   './icon-512.png'

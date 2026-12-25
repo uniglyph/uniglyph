@@ -72,6 +72,7 @@
   <title>Uniglyph</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="lottie_light.min.js" defer></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -705,6 +706,51 @@
       pointer-events: auto;
     }
 
+    /* ── Lottie preview ── */
+    #lottie-preview {
+      position: fixed; inset: 0; z-index: 10000; /* above the mobile toolbar (9999) */
+      background: var(--paper-warm);
+      display: flex; flex-direction: column;
+      padding: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-right, 0px) + 16px)
+               calc(env(safe-area-inset-bottom, 0px) + 16px) calc(env(safe-area-inset-left, 0px) + 16px);
+      gap: 14px;
+      touch-action: manipulation;
+    }
+    #lottie-preview[hidden] { display: none; }
+    .lp-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .lp-title {
+      font-size: 14px; font-weight: 500; color: var(--ink);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+    }
+    #lp-stage {
+      flex: 1; min-height: 0; overflow: hidden;
+      background: var(--paper-mid);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 16px;
+    }
+    #lp-anim { width: 100%; height: 100%; }
+    .lp-controls {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; max-width: 720px; margin: 0 auto;
+    }
+    .lp-btn {
+      flex-shrink: 0; min-width: 76px; min-height: 44px; padding: 0 14px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--paper); color: var(--ink-soft);
+      font-family: 'DM Mono', monospace; font-size: 12px; cursor: pointer;
+    }
+    .lp-btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .lp-btn:active { opacity: 0.8; }
+    #lottie-preview :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #lp-scrub { flex: 1; min-width: 0; width: auto; height: 44px; background: linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat; }
+    #lp-time { font-size: 11px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    @media (max-width: 599px) {
+      .lp-controls { flex-wrap: wrap; }
+      #lp-scrub { order: -2; flex: 1 1 60%; }
+      #lp-time { order: -1; }
+      .lp-controls .lp-btn { flex: 1; }
+    }
+
     /* ── Name modal ── */
     .modal-backdrop {
       position: fixed; inset: 0;
@@ -914,6 +960,7 @@
   </div>
   <div class="sidebar-section">
     <button class="action-btn export-btn" id="exportTablet">Export<br>Layers<br>.zip</button>
+    <button class="action-btn" id="previewLottieTablet" style="margin-top:6px;height:44px;font-size:8.5px;line-height:1.5">Preview<br>Lottie</button>
     <button class="action-btn export-btn" id="exportLottieTablet" style="margin-top:6px">Export<br>Lottie<br>.json</button>
   </div>
 </aside>
@@ -1053,6 +1100,10 @@
       <span class="btn-title">Export Layers .zip</span>
       <span class="btn-sub">Download SVG layers</span>
     </button>
+<button class="more-btn full-row" id="mb-preview-lottie-btn">
+      <span class="btn-title">Preview animation</span>
+      <span class="btn-sub">Play the Lottie before exporting</span>
+    </button>
 <button class="more-btn export-style full-row" id="mb-export-lottie-btn">
       <span class="btn-title">Export Lottie .json</span>
       <span class="btn-sub">Animated drawing file</span>
@@ -1098,8 +1149,9 @@
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
       <details id="version-history">
-        <summary>v199 — version history</summary>
+        <summary>v200 — version history</summary>
         <div class="vh-list">
+          <div class="vh-item"><span class="vh-tag">v200</span>Lottie preview: new Preview button plays the current drawing exactly as it will export (play/pause, scrub, replay); Import now opens Lottie .json files in the same view-only player; player bundled for offline use. Fix Lottie stroke order: later strokes now sit on top of earlier ones, matching the canvas</div>
           <div class="vh-item"><span class="vh-tag">v199</span>Fix Lottie export truncation: lower per-stroke minimum from 6 frames to 1 frame so sketches with more than ~92 strokes finish drawing within the 10-second budget (the 6-frame minimum was a leftover from v195's variable-length export and didn't fit v197's fixed 10-second design)</div>
           <div class="vh-item"><span class="vh-tag">v198</span>Lottie export round-trip fixes for Lottielab/AEUX: add identity ks layer transforms and tr shape-group transforms; modernize trim-path keyframes (only `s` per keyframe, scalar i.x/i.y) so strict importers can convert the JSON to AE-editable layers; no visual change in Lottie players</div>
           <div class="vh-item"><span class="vh-tag">v197</span>Lottie export length pinned to 10 seconds total (trailing 0.8s hold included): every export is exactly 600 frames at 60fps; strokes are scaled proportionally to fit the ~9.2s draw budget while preserving relative timing; removes PLAYBACK_SPEED multiplier</div>
@@ -1173,7 +1225,7 @@
         <span class="btn-text">New Session</span>
       </button>
     </div>
-    <input type="file" id="import-file-input" accept=".zip,.svg" style="display: none;">
+    <input type="file" id="import-file-input" accept=".zip,.svg,.json,application/json" style="display: none;">
   </div>
   <div class="ss-divider"></div>
   <div id="ss-body"></div>
@@ -1229,6 +1281,21 @@
       <button class="modal-btn" id="modal-cancel">Cancel</button>
       <button class="modal-btn primary" id="modal-confirm">Create</button>
     </div>
+  </div>
+</div>
+
+<!-- ═══ LOTTIE PREVIEW ═══ -->
+<div id="lottie-preview" role="dialog" aria-modal="true" aria-labelledby="lp-title" hidden>
+  <div class="lp-header">
+    <div class="lp-title" id="lp-title">Preview</div>
+    <button class="lp-btn" id="lp-close">Close</button>
+  </div>
+  <div id="lp-stage"><div id="lp-anim"></div></div>
+  <div class="lp-controls">
+    <button class="lp-btn primary" id="lp-play">Pause</button>
+    <input type="range" id="lp-scrub" min="0" max="100" step="1" value="0" aria-label="Animation position">
+    <span id="lp-time">0.0 / 0.0s</span>
+    <button class="lp-btn" id="lp-replay">Replay</button>
   </div>
 </div>
 
@@ -2418,9 +2485,9 @@ function svgPathToLottieBezier(d) {
   return { c: false, v: verts, i: inTan, o: outTan };
 }
 
-async function doExportLottie() {
-  if (!strokes.length) { showToast('Nothing to export'); return; }
-  if (!canvasConfig) { showToast('No canvas size set'); return; }
+// Build the Lottie object for the current drawing. Shared by export and preview,
+// so the preview always matches the exported file.
+function buildLottie() {
 
   const FR = 60;
   const vbW = Math.round(canvasConfig.w * DPI);
@@ -2508,6 +2575,11 @@ async function doExportLottie() {
     });
   });
 
+  // Lottie draws the first layer on top, so put the newest stroke first to match
+  // the canvas. Timing is unaffected; ind is renumbered to follow the new order.
+  layers.reverse();
+  layers.forEach((layer, i) => { layer.ind = i + 2; });
+
   // Background solid layer (bottom)
   layers.push({
     ddd:0, ind:strokeData.length+2, ty:1, nm:'Background',
@@ -2521,6 +2593,14 @@ async function doExportLottie() {
     w:vbW, h:vbH, nm:'Uniglyph Export',
     ddd:0, assets:[], layers
   };
+  return lottie;
+}
+
+async function doExportLottie() {
+  if (!strokes.length) { showToast('Nothing to export'); return; }
+  if (!canvasConfig) { showToast('No canvas size set'); return; }
+  const lottie = buildLottie();
+  const strokeCount = lottie.layers.length - 1; // minus background layer
 
   let sessionName = 'uniglyph';
   if (currentSessionId) {
@@ -2538,8 +2618,121 @@ async function doExportLottie() {
   a.href = url; a.download = `${sessionName}.json`;
   document.body.appendChild(a); a.click();
   document.body.removeChild(a); URL.revokeObjectURL(url);
-  showToast(`Lottie exported — ${strokeData.length} stroke${strokeData.length!==1?'s':''}`);
+  showToast(`Lottie exported — ${strokeCount} stroke${strokeCount!==1?'s':''}`);
 }
+
+// ── Lottie Preview ──
+const lp = {
+  root:   document.getElementById('lottie-preview'),
+  title:  document.getElementById('lp-title'),
+  box:    document.getElementById('lp-anim'),
+  play:   document.getElementById('lp-play'),
+  scrub:  document.getElementById('lp-scrub'),
+  time:   document.getElementById('lp-time'),
+  anim: null, ended: false, resumeAfterScrub: false, returnFocus: null
+};
+
+function isLottie(data) {
+  return !!data && typeof data === 'object' && Array.isArray(data.layers) &&
+    ['w','h','fr','ip','op'].every(k => Number.isFinite(data[k])) &&
+    data.w > 0 && data.h > 0 && data.fr > 0 && data.op > data.ip;
+}
+
+function lpSync() {
+  if (!lp.anim) return;
+  const { currentFrame, totalFrames, frameRate, isPaused } = lp.anim;
+  const frame = lp.ended ? totalFrames : currentFrame;
+  lp.scrub.value = frame;
+  lp.time.textContent = `${(frame / frameRate).toFixed(1)} / ${(totalFrames / frameRate).toFixed(1)}s`;
+  lp.play.textContent = isPaused ? 'Play' : 'Pause';
+}
+
+function openLottiePreview(data, title) {
+  if (typeof lottie === 'undefined') { showToast('Animation player not loaded'); return false; }
+  closeLottiePreview();
+  lp.returnFocus = document.activeElement;
+  lp.title.textContent = title;
+  lp.root.hidden = false;
+  try {
+    lp.anim = lottie.loadAnimation({
+      container: lp.box, renderer: 'svg', loop: false, autoplay: true, animationData: data
+    });
+  } catch (err) {
+    console.error('Lottie preview error:', err);
+    closeLottiePreview();
+    showToast('Could not play this animation');
+    return false;
+  }
+  lp.scrub.max = data.op - data.ip;
+  lp.anim.addEventListener('DOMLoaded', lpSync);
+  lp.anim.addEventListener('enterFrame', lpSync);
+  lp.anim.addEventListener('complete', () => { lp.ended = true; lpSync(); });
+  lpSync();
+  lp.play.focus({ preventScroll: true });
+  return true;
+}
+
+function closeLottiePreview() {
+  if (lp.anim) { lp.anim.destroy(); lp.anim = null; }
+  lp.box.innerHTML = '';
+  lp.ended = false; lp.resumeAfterScrub = false;
+  if (lp.root.hidden) return;
+  lp.root.hidden = true;
+  if (lp.returnFocus) lp.returnFocus.focus({ preventScroll: true });
+  lp.returnFocus = null;
+}
+
+function replayLottie() {
+  if (!lp.anim) return;
+  lp.ended = false;
+  lp.anim.goToAndPlay(0, true);
+  lpSync();
+}
+
+function toggleLottie() {
+  if (!lp.anim) return;
+  if (lp.ended) { replayLottie(); return; }
+  if (lp.anim.isPaused) lp.anim.play(); else lp.anim.pause();
+  lpSync();
+}
+
+async function doPreviewLottie() {
+  if (!strokes.length) { showToast('Nothing to preview'); return; }
+  if (!canvasConfig) { showToast('No canvas size set'); return; }
+  const sess = currentSessionId ? await idbGet(currentSessionId) : null;
+  openLottiePreview(buildLottie(), (sess && sess.name) || 'Preview');
+}
+
+lp.play.addEventListener('click', toggleLottie);
+document.getElementById('lp-replay').addEventListener('click', replayLottie);
+document.getElementById('lp-close').addEventListener('click', closeLottiePreview);
+lp.scrub.addEventListener('input', () => {
+  if (!lp.anim) return;
+  if (!lp.anim.isPaused) lp.resumeAfterScrub = true;
+  const frame = Number(lp.scrub.value);
+  lp.ended = frame >= lp.anim.totalFrames;
+  // The end frame itself is outside the comp, so stop just before it
+  lp.anim.goToAndStop(Math.min(frame, lp.anim.totalFrames - 0.01), true);
+  lpSync();
+});
+lp.scrub.addEventListener('change', () => {
+  if (lp.anim && lp.resumeAfterScrub && !lp.ended) lp.anim.play();
+  lp.resumeAfterScrub = false;
+  lpSync();
+});
+// While open, keep keys away from the canvas shortcuts and Tab inside the dialog
+window.addEventListener('keydown', e => {
+  if (lp.root.hidden) return;
+  e.stopPropagation();
+  if (e.key === 'Escape') { e.preventDefault(); closeLottiePreview(); }
+  else if (e.code === 'Space' && !e.target.closest('#lottie-preview button')) { e.preventDefault(); toggleLottie(); }
+  else if (e.key === 'Tab') {
+    const items = [...lp.root.querySelectorAll('button, input')];
+    const i = items.indexOf(document.activeElement);
+    e.preventDefault();
+    items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+  }
+}, true);
 
 async function doExport() {
   const map = getLayerMap(), keys = Object.keys(map);
@@ -2636,6 +2829,8 @@ document.getElementById('colorPickerCanvasMobile').addEventListener('input', e =
 });
 document.getElementById('mb-export-btn').addEventListener('click', () => { doExport(); closeTray(); });
 document.getElementById('exportLottieTablet').addEventListener('click', doExportLottie);
+document.getElementById('previewLottieTablet').addEventListener('click', doPreviewLottie);
+document.getElementById('mb-preview-lottie-btn').addEventListener('click', () => { doPreviewLottie(); closeTray(); });
 document.getElementById('mb-export-lottie-btn').addEventListener('click', () => { doExportLottie(); closeTray(); });
 
 // ── Layer UI ──
@@ -3295,6 +3490,16 @@ function extractStrokesFromSvg(svgEl) {
 document.getElementById('import-file-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+
+  // Lottie files open in the view-only player; they don't become sessions
+  if (/\.json$/i.test(file.name)) {
+    e.target.value = '';
+    let data = null;
+    try { data = JSON.parse(await file.text()); } catch (err) { /* handled below */ }
+    if (!isLottie(data)) { showToast('Not a Lottie animation file'); return; }
+    openLottiePreview(data, file.name.replace(/\.json$/i, ''));
+    return;
+  }
 
   try {
     const isZip = /\.zip$/i.test(file.name);
