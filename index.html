@@ -221,8 +221,25 @@
     .tool-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
     .tool-btn.active svg path, .tool-btn.active svg circle { stroke: var(--paper); }
 
-    .slider-wrap { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-    .slider-val { font-size: 11px; font-weight: 500; color: var(--ink); min-width: 32px; text-align: center; }
+    /* Stroke size: Fine / Regular / Bold */
+    .size-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .size-choice {
+      min-width: 76px; height: 64px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--paper); color: var(--ink-soft);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer;
+      touch-action: manipulation; transition: background 0.12s;
+    }
+    .size-choice[aria-checked=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    #sizeTablet { border-color: var(--border); }
+    #size-popover-backdrop { position: fixed; inset: 0; z-index: 29; touch-action: none; }
+    #size-popover {
+      position: fixed; left: 96px; z-index: 30; padding: 10px;
+      background: var(--paper-warm); border: 1px solid var(--border); border-radius: var(--radius);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    #size-popover[hidden], #size-popover-backdrop[hidden] { display: none; }
+    @media (max-width: 599px) { #size-popover, #size-popover-backdrop { display: none; } }
 
     input[type=range] {
       -webkit-appearance: none; appearance: none; width: 56px; height: 4px;
@@ -386,12 +403,6 @@
       font-size: 9px; color: white; letter-spacing: 0.1em;
       text-shadow: 0 1px 3px #00000099; pointer-events: none;
     }
-
-    /* Size tray */
-    .tray-row { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
-    .tray-row label { font-size: 11px; color: var(--ink-muted); min-width: 56px; }
-    #tray-size input[type=range] { flex: 1; width: auto; }
-    #tray-size .slider-val { min-width: 40px; text-align: right; font-size: 13px; font-weight: 500; }
 
     /* More tray */
     .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -885,11 +896,7 @@
     </div>
   </div>
   <div class="sidebar-section">
-    <div class="sec-label">Size</div>
-    <div class="slider-wrap">
-      <input type="range" id="brushSizeTablet" min="1" max="40" value="8" step="1">
-      <span class="slider-val" id="sizeOutTablet">8px</span>
-    </div>
+    <button class="tool-btn" id="sizeTablet" aria-haspopup="true" aria-expanded="false"></button>
   </div>
 
   <div class="sidebar-section">
@@ -1028,6 +1035,12 @@
   </button>
 </div>
 
+<!-- STROKE SIZE POPOVER (tablet) -->
+<div id="size-popover-backdrop" hidden></div>
+<div id="size-popover" hidden>
+  <div class="size-choices" role="radiogroup" aria-label="Stroke size"></div>
+</div>
+
 <!-- TRAYS -->
 <div class="tray-backdrop" id="tray-backdrop"></div>
 
@@ -1054,15 +1067,8 @@
 
 <div class="tray" id="tray-size">
   <div class="tray-handle"></div>
-  <div class="tray-title">Brush Settings</div>
-  <div class="tray-row">
-    <label>Size</label>
-    <input type="range" id="brushSizeMobile" min="1" max="40" value="8" step="1">
-    <span class="slider-val" id="sizeOutMobile">8px</span>
-  </div>
-  <div class="tray-row">
-
-  </div>
+  <div class="tray-title">Stroke size</div>
+  <div class="size-choices" role="radiogroup" aria-label="Stroke size"></div>
 </div>
 
 <div class="tray" id="tray-more">
@@ -1128,7 +1134,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v204</div>
+      <div id="app-version">v205</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -1245,12 +1251,23 @@ const toast        = document.getElementById('toast');
 
 // ── State ──
 let isDrawing = false, mode = 'draw';
-let currentColor = '#1c1917', currentSize = 8;
+let currentColor = '#1c1917';
 let canvasColor = '#ffffff';
-let brushSize = parseInt(localStorage.getItem('uniglyph_brushSize')) || 8;  // Remember last brush size
-let eraserSize = parseInt(localStorage.getItem('uniglyph_eraserSize')) || 20; // Remember last eraser size
-// Initialize currentSize based on mode
-currentSize = brushSize;
+
+// ── Stroke sizes ──
+// Widths are canvas units (300 per inch). Names are what people see; widths never appear in the UI.
+const STROKE_SIZES = [
+  { w: 8,  id: 'fine',    label: 'Fine' },
+  { w: 14, id: 'regular', label: 'Regular' },
+  { w: 22, id: 'bold',    label: 'Bold' }
+];
+const ERASER_SIZE = 20;
+// Drawings from before v205 and imported files can have other widths; those return undefined.
+const strokeSize = w => STROKE_SIZES.find(s => s.w === Number(w));
+const nearestSize = w => STROKE_SIZES.reduce((a, b) => Math.abs(b.w - w) < Math.abs(a.w - w) ? b : a).w;
+// Remember the last size; earlier versions could save any width from 1 to 40
+let brushSize = nearestSize(parseInt(localStorage.getItem('uniglyph_brushSize')) || 14);
+let currentSize = brushSize;
 // Undo/Redo stack
 let undoStack = [];
 const MAX_UNDO_LEVELS = 20;
@@ -2178,24 +2195,10 @@ function setMode(m) {
     return;
   }
   if (mode === 'select' || mode === 'lasso') clearSelection(); // clean up any active selection
-  // Save current size before switching modes
-  if (mode === 'draw') {
-    brushSize = currentSize;
-    localStorage.setItem('uniglyph_brushSize', currentSize);
-  } else if (mode === 'eraser') {
-    eraserSize = currentSize;
-    localStorage.setItem('uniglyph_eraserSize', currentSize);
-  }
-  
   mode = m;
   
-  // Restore size for new mode
-  if (m === 'draw') {
-    syncSize(brushSize);
-  } else if (m === 'eraser') {
-    syncSize(eraserSize);
-  }
-  
+  currentSize = m === 'eraser' ? ERASER_SIZE : brushSize;
+
   document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === m));
   document.querySelectorAll('.mb-btn[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === m));
   if (m === 'select' || m === 'lasso') svg.style.cursor = 'crosshair';
@@ -2266,25 +2269,55 @@ document.getElementById('colorPickerCanvas').addEventListener('input', e => {
   setCanvasColor(e.target.value);
 });
 
-// ── Sliders ──
-function syncSize(v) {
-  currentSize = v;
-  
-  // Update the appropriate size variable based on current mode
-  if (mode === 'draw') {
-    brushSize = v;
-    localStorage.setItem('uniglyph_brushSize', v);
-  } else if (mode === 'eraser') {
-    eraserSize = v;
-    localStorage.setItem('uniglyph_eraserSize', v);
-  }
-  
-  ['brushSizeTablet','brushSizeMobile'].forEach(id => { const el = document.getElementById(id); if (el) el.value = v; });
-  ['sizeOutTablet','sizeOutMobile'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = v + 'px'; });
+// ── Stroke size picker ──
+const sizeTablet = document.getElementById('sizeTablet');
+const sizePopover = document.getElementById('size-popover');
+const sizeBackdrop = document.getElementById('size-popover-backdrop');
+const sizeLine = w => `<svg width="40" height="12" viewBox="0 0 40 12" fill="none" aria-hidden="true"><path d="M7 6H33" stroke="currentColor" stroke-width="${w / 2}" stroke-linecap="round"/></svg>`;
+
+document.querySelectorAll('.size-choices').forEach(group => {
+  STROKE_SIZES.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'size-choice';
+    b.dataset.w = s.w;
+    b.setAttribute('role', 'radio');
+    b.innerHTML = sizeLine(s.w) + `<span>${s.label}</span>`;
+    b.addEventListener('click', () => { setBrushSize(s.w); closeSizePopover(); closeTray(); });
+    group.appendChild(b);
+  });
+});
+
+function setBrushSize(w) {
+  brushSize = w;
+  localStorage.setItem('uniglyph_brushSize', w);
+  // The eraser has one fixed size, so choosing a size means drawing (same as choosing a color)
+  if (mode === 'eraser') setMode('draw');
+  currentSize = w;
+  const s = strokeSize(w);
+  sizeTablet.innerHTML = sizeLine(w) + s.label;
+  sizeTablet.setAttribute('aria-label', 'Stroke size: ' + s.label);
+  document.querySelectorAll('.size-choice').forEach(b => b.setAttribute('aria-checked', Number(b.dataset.w) === w));
 }
 
-document.getElementById('brushSizeTablet').addEventListener('input', e => syncSize(parseInt(e.target.value)));
-document.getElementById('brushSizeMobile').addEventListener('input', e => syncSize(parseInt(e.target.value)));
+function openSizePopover() {
+  sizePopover.hidden = sizeBackdrop.hidden = false;
+  const r = sizeTablet.getBoundingClientRect();
+  const top = r.top + r.height / 2 - sizePopover.offsetHeight / 2;
+  sizePopover.style.top = Math.max(8, Math.min(top, innerHeight - sizePopover.offsetHeight - 8)) + 'px';
+  sizeTablet.setAttribute('aria-expanded', 'true');
+}
+function closeSizePopover() {
+  sizePopover.hidden = sizeBackdrop.hidden = true;
+  sizeTablet.setAttribute('aria-expanded', 'false');
+}
+sizeTablet.addEventListener('click', () => sizePopover.hidden ? openSizePopover() : closeSizePopover());
+// Close on release, not press, so the tap that closes the picker can't also start a stroke.
+// preventDefault stops the follow-up click from landing on whatever is underneath.
+sizeBackdrop.addEventListener('touchend', e => { e.preventDefault(); closeSizePopover(); });
+sizeBackdrop.addEventListener('click', closeSizePopover);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSizePopover(); });
+window.addEventListener('resize', closeSizePopover);
+
 // ── Canvas Size ──
 function positionFrame(ratio, viewBoxW, viewBoxH) {
   const areaW = canvasArea.clientWidth, areaH = canvasArea.clientHeight, m = 28;
@@ -2852,6 +2885,8 @@ async function doExport() {
   keys.forEach(key => {
     const { w, color, pathEls } = map[key];
     const safeColor = color.replace('#', '');
+    const known = strokeSize(w);
+    const sizeId = known ? known.id : `other-${w}px`;
     
     // Paths already in canonical coordinates - use as-is
     const paths = pathEls.map(p => {
@@ -2860,12 +2895,12 @@ async function doExport() {
       return `<path d="${pathD}" stroke="${color}" stroke-width="${w}" fill="none" opacity="${opacity}"/>`;
     });
     
-    const filename = `${sizeLabel}-layer-${w}px-${safeColor}.svg`;
+    const filename = `${sizeLabel}-layer-${sizeId}-${safeColor}.svg`;
     zip.file(filename,
 `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${exportW}" height="${exportH}" viewBox="${viewBox}">
-  <!-- Uniglyph export — canvas: ${canvasConfig.label}  stroke-width: ${w}px  color: ${color} — ${pathEls.length} stroke(s) -->
-  <g id="layer-${w}px-${safeColor}" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Uniglyph export — canvas: ${canvasConfig.label}  stroke: ${known ? known.label : 'Other'} (${w}px)  color: ${color} — ${pathEls.length} stroke(s) -->
+  <g id="layer-${sizeId}-${safeColor}" stroke-linecap="round" stroke-linejoin="round">
     ${paths.join('\n    ')}
   </g>
 </svg>`);
@@ -2933,7 +2968,7 @@ function updateUI() {
     const n = pathEls.length;
     const pill = document.createElement('div');
     pill.className = 'layer-pill';
-    pill.innerHTML = `<span class="pill-dot" style="background:${color};border:1px solid rgba(0,0,0,0.12)"></span>${w}px — ${color} — ${n} stroke${n !== 1 ? 's' : ''}`;
+    pill.innerHTML = `<span class="pill-dot" style="background:${color};border:1px solid rgba(0,0,0,0.12)"></span>${strokeSize(w)?.label || 'Other'}, ${n} stroke${n !== 1 ? 's' : ''}`;
     layerPills.appendChild(pill);
   });
   
@@ -3777,7 +3812,7 @@ document.getElementById('mb-home-btn').addEventListener('click', goHome);
 showSessionScreen();
 
 // Initialize sliders with saved brush size
-syncSize(brushSize);
+setBrushSize(brushSize);
 
 updateUI();
 </script>
