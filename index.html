@@ -212,20 +212,19 @@
     .tool-btn.active svg path, .tool-btn.active svg circle { stroke: var(--paper); }
 
     /* Stroke size: Fine / Regular / Bold */
-    .size-choices { display: flex; flex-direction: column; gap: 2px; }
-    .size-choice {
-      width: 76px; height: 30px; padding: 0 5px; border: none; border-radius: var(--radius-sm);
-      background: transparent; color: var(--ink-soft);
-      display: flex; align-items: center; gap: 5px;
-      font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.02em;
-      cursor: pointer; touch-action: manipulation; transition: background 0.12s;
+    /* Three-stop size slider. The whole box is the touch area; the range input provides keyboard and screen reader support */
+    .size-picker { width: 70px; text-align: center; }
+    .size-slider { position: relative; height: 32px; touch-action: none; cursor: pointer; }
+    .size-slider input[type=range] {
+      position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; background: none;
     }
-    .size-choice[aria-checked=true] { background: var(--ink); color: var(--paper); }
-    /* Same slot for every dot, so the labels line up */
-    .size-slot { width: 22px; height: 22px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
-    .size-dot { border-radius: 50%; background: currentColor; }
-    #tray-size .size-choices { flex-direction: row; justify-content: center; gap: 8px; }
-    #tray-size .size-choice { width: 80px; height: 64px; flex-direction: column; justify-content: center; font-size: 11px; }
+    .size-slider input[type=range]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-sm); }
+    .size-track { position: absolute; left: 9px; right: 9px; top: 50%; height: 4px; margin-top: -2px; background: var(--border); }
+    .size-stop { position: absolute; top: 50%; border-radius: 50%; background: var(--border); transform: translate(-50%, -50%); }
+    .size-name { font-size: 11px; font-weight: 500; color: var(--ink); }
+    #tray-size .size-picker { width: 240px; margin: 0 auto; }
+    #tray-size .size-slider { height: 44px; }
+    #tray-size .size-name { font-size: 13px; }
 
     input[type=range] {
       -webkit-appearance: none; appearance: none; width: 56px; height: 4px;
@@ -871,7 +870,8 @@
     </div>
   </div>
   <div class="sidebar-section">
-    <div class="size-choices" role="radiogroup" aria-label="Size"></div>
+    <div class="sec-label">Size</div>
+    <div class="size-picker"></div>
   </div>
 
   <div class="sidebar-section">
@@ -1031,7 +1031,7 @@
 <div class="tray" id="tray-size">
   <div class="tray-handle"></div>
   <div class="tray-title">Size</div>
-  <div class="size-choices" role="radiogroup" aria-label="Size"></div>
+  <div class="size-picker"></div>
 </div>
 
 <div class="tray" id="tray-more">
@@ -1097,7 +1097,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v208</div>
+      <div id="app-version">v209</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -2225,16 +2225,23 @@ document.getElementById('colorPickerCanvas').addEventListener('input', e => {
 
 // ── Size picker ──
 // Shows and sets the eraser's size while erasing, and the stroke size otherwise
-document.querySelectorAll('.size-choices').forEach(group => {
-  STROKE_SIZES.forEach(s => {
-    const b = document.createElement('button');
-    b.className = 'size-choice';
-    b.dataset.w = s.w;
-    b.setAttribute('role', 'radio');
-    b.innerHTML = `<span class="size-slot"><span class="size-dot" style="width:${s.w}px;height:${s.w}px"></span></span>${s.label}`;
-    b.addEventListener('click', () => { setSize(s.w); closeTray(); });
-    group.appendChild(b);
-  });
+document.querySelectorAll('.size-picker').forEach(picker => {
+  const last = STROKE_SIZES.length - 1;
+  picker.innerHTML = `<div class="size-slider"><div class="size-track">${
+    STROKE_SIZES.map((s, i) => `<span class="size-stop" style="left:${i / last * 100}%;width:${6 + i * 3}px;height:${6 + i * 3}px"></span>`).join('')
+  }</div><input type="range" min="0" max="${last}" step="1" aria-label="Size"></div><div class="size-name" aria-hidden="true"></div>`;
+  const slider = picker.querySelector('.size-slider');
+  const input = picker.querySelector('input');
+  input.addEventListener('input', () => setSize(STROKE_SIZES[input.value].w));
+
+  // Tap or drag anywhere on the slider; it always lands on the nearest stop
+  const pick = e => {
+    const r = picker.querySelector('.size-track').getBoundingClientRect();
+    const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * last);
+    if (STROKE_SIZES[i].w !== currentSize) setSize(STROKE_SIZES[i].w);
+  };
+  slider.addEventListener('pointerdown', e => { slider.setPointerCapture(e.pointerId); pick(e); });
+  slider.addEventListener('pointermove', e => { if (slider.hasPointerCapture(e.pointerId)) pick(e); });
 });
 
 function setSize(w) {
@@ -2250,7 +2257,13 @@ function setSize(w) {
 }
 
 function showSize() {
-  document.querySelectorAll('.size-choice').forEach(b => b.setAttribute('aria-checked', Number(b.dataset.w) === currentSize));
+  const i = STROKE_SIZES.findIndex(s => s.w === currentSize);
+  document.querySelectorAll('.size-picker').forEach(p => {
+    const input = p.querySelector('input');
+    input.value = i;
+    input.setAttribute('aria-valuetext', STROKE_SIZES[i].label);
+    p.querySelector('.size-name').textContent = STROKE_SIZES[i].label;
+  });
 }
 
 // ── Canvas Size ──
