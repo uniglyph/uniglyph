@@ -171,7 +171,7 @@
       display: none;
       flex-direction: column;
       align-items: center;
-      padding: 16px 0 12px;
+      padding: 10px 0 12px;
       gap: 4px; z-index: 20;
       overflow-y: auto;
     }
@@ -198,16 +198,6 @@
     }
     .swatch:active { transform: scale(0.9); }
     .swatch.active { border-color: var(--ink); }
-    .swatch.custom {
-      background: conic-gradient(#f87171,#fb923c,#facc15,#4ade80,#38bdf8,#a78bfa,#f472b6,#f87171);
-      overflow: hidden;
-    }
-    .swatch.custom input[type=color] {
-      position: absolute; inset: -4px;
-      width: calc(100% + 8px); height: calc(100% + 8px);
-      opacity: 0; cursor: pointer;
-    }
-
     .tool-btn {
       width: 52px; height: 44px;
       border-radius: var(--radius-sm); border: 1px solid transparent;
@@ -222,25 +212,20 @@
     .tool-btn.active svg path, .tool-btn.active svg circle { stroke: var(--paper); }
 
     /* Stroke size: Fine / Regular / Bold */
-    .size-choices { display: flex; justify-content: center; }
-    /* The three tap areas fill the sidebar's width; the dark tile inside is smaller, so it stays clear of the edges */
+    .size-choices { display: flex; flex-direction: column; gap: 2px; }
     .size-choice {
-      width: 24px; height: 44px; padding: 0; border: none; background: transparent;
-      color: var(--ink-soft); display: flex; align-items: center; justify-content: center;
-      cursor: pointer; touch-action: manipulation;
+      width: 76px; height: 30px; padding: 0 5px; border: none; border-radius: var(--radius-sm);
+      background: transparent; color: var(--ink-soft);
+      display: flex; align-items: center; gap: 5px;
+      font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.02em;
+      cursor: pointer; touch-action: manipulation; transition: background 0.12s;
     }
-    .size-choice:first-child { width: 30px; justify-content: flex-end; }
-    .size-choice:last-child { width: 33px; justify-content: flex-start; }
-    .size-tile {
-      width: 22px; height: 32px; border-radius: 6px; margin: 0 1px;
-      display: flex; align-items: center; justify-content: center; transition: background 0.12s;
-    }
-    .size-choice:last-child .size-tile { width: 28px; }
-    .size-choice[aria-checked=true] { color: var(--paper); }
-    .size-choice[aria-checked=true] .size-tile { background: var(--ink); }
+    .size-choice[aria-checked=true] { background: var(--ink); color: var(--paper); }
+    /* Same slot for every dot, so the labels line up */
+    .size-slot { width: 22px; height: 22px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
     .size-dot { border-radius: 50%; background: currentColor; }
-    #tray-size .size-choice { width: 72px; height: 56px; justify-content: center; }
-    #tray-size .size-choice .size-tile { width: 48px; height: 48px; border-radius: var(--radius-sm); }
+    #tray-size .size-choices { flex-direction: row; justify-content: center; gap: 8px; }
+    #tray-size .size-choice { width: 80px; height: 64px; flex-direction: column; justify-content: center; font-size: 11px; }
 
     input[type=range] {
       -webkit-appearance: none; appearance: none; width: 56px; height: 4px;
@@ -392,18 +377,10 @@
 
     /* Color tray */
     .color-grid {
-      display: grid; grid-template-columns: repeat(5, 1fr);
+      display: grid; grid-template-columns: repeat(4, 1fr);
       gap: 14px; justify-items: center;
     }
     #tray-color .swatch { width: 40px; height: 40px; }
-    #tray-color .swatch.custom {
-      grid-column: span 2; width: 100%; border-radius: 10px; height: 40px;
-      display: flex; align-items: center; justify-content: center;
-    }
-    .custom-label {
-      font-size: 9px; color: white; letter-spacing: 0.1em;
-      text-shadow: 0 1px 3px #00000099; pointer-events: none;
-    }
 
     /* More tray */
     .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -891,9 +868,6 @@
       <div class="swatch" style="background:#7f77dd" data-color="#7f77dd"></div>
       <div class="swatch" style="background:#d4537e" data-color="#d4537e"></div>
       <div class="swatch" style="background:#f5f0eb;border:1.5px solid #d6cfc6" data-color="#f5f0eb"></div>
-      <div class="swatch custom" style="grid-column:span 2;border-radius:8px;width:100%;" title="Custom">
-        <input type="color" id="colorPickerTablet" value="#c2410c">
-      </div>
     </div>
   </div>
   <div class="sidebar-section">
@@ -931,14 +905,14 @@
   </div>
   <div class="sidebar-section">
     <div class="sec-label">Canvas</div>
-    <div style="padding: 4px 12px 8px;">
+    <div>
       <div class="swatch canvas-color-swatch" id="canvasColorSwatch" style="background:#ffffff;border:2px solid var(--border);overflow:hidden" title="Canvas color">
         <input type="color" id="colorPickerCanvas" value="#ffffff">
       </div>
     </div>
-    <div id="canvasSizeLabel" style="padding: 8px 12px;">
+    <div id="canvasSizeLabel" style="text-align: center;">
       <div style="font-size: 11px; color: #1c1917; font-weight: 400;">Not set</div>
-      <div style="font-size: 11px; color: #78716c; margin-top: 2px; font-weight: 400;">-</div>
+      <div style="font-size: 9px; color: #78716c; margin-top: 2px; font-weight: 400;">-</div>
     </div>
   </div>
   <div class="sidebar-section">
@@ -1051,12 +1025,6 @@
     <div class="swatch" style="background:#7f77dd" data-color="#7f77dd"></div>
     <div class="swatch" style="background:#d4537e" data-color="#d4537e"></div>
     <div class="swatch" style="background:#f5f0eb;border:2px solid #d6cfc6" data-color="#f5f0eb"></div>
-    <div class="swatch" style="background:#6b7280" data-color="#6b7280"></div>
-    <div class="swatch" style="background:#92400e" data-color="#92400e"></div>
-    <div class="swatch custom" style="grid-column:span 2;border-radius:10px;width:100%;height:40px;display:flex;align-items:center;justify-content:center;" title="Custom">
-      <input type="color" id="colorPickerMobile" value="#c2410c">
-      <span class="custom-label">CUSTOM</span>
-    </div>
   </div>
 </div>
 
@@ -1129,7 +1097,7 @@
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
       <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v206</div>
+      <div id="app-version">v208</div>
     </div>
     <div style="display: flex; gap: 8px;">
       <button class="ss-new-btn" id="ss-import-btn">
@@ -2251,16 +2219,6 @@ document.querySelectorAll('.swatch[data-color]').forEach(s => {
   });
 });
 
-document.getElementById('colorPickerTablet').addEventListener('input', e => {
-  document.querySelectorAll('.swatch[data-color]').forEach(x => x.classList.remove('active'));
-  setColor(e.target.value);
-});
-document.getElementById('colorPickerMobile').addEventListener('input', e => {
-  document.querySelectorAll('.swatch[data-color]').forEach(x => x.classList.remove('active'));
-  setColor(e.target.value);
-  if (!(mode === 'select' && selectedPaths.size > 0)) closeTray();
-});
-
 document.getElementById('colorPickerCanvas').addEventListener('input', e => {
   setCanvasColor(e.target.value);
 });
@@ -2273,8 +2231,7 @@ document.querySelectorAll('.size-choices').forEach(group => {
     b.className = 'size-choice';
     b.dataset.w = s.w;
     b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', s.label);
-    b.innerHTML = `<span class="size-tile"><span class="size-dot" style="width:${s.w}px;height:${s.w}px"></span></span>`;
+    b.innerHTML = `<span class="size-slot"><span class="size-dot" style="width:${s.w}px;height:${s.w}px"></span></span>${s.label}`;
     b.addEventListener('click', () => { setSize(s.w); closeTray(); });
     group.appendChild(b);
   });
@@ -2330,7 +2287,7 @@ function applyCanvasSize(config) {
   if (label) {
     label.innerHTML = `
       <div style="font-size: 11px; color: #1c1917; font-weight: 400;">${config.label}</div>
-      <div style="font-size: 11px; color: #78716c; margin-top: 2px; font-weight: 400;">${config.w}" × ${config.h}"</div>
+      <div style="font-size: 9px; color: #78716c; margin-top: 2px; font-weight: 400;">${config.w}" × ${config.h}"</div>
     `;
   }
 }
