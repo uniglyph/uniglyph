@@ -99,7 +99,12 @@
       font-family: 'DM Mono', monospace;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
+      /* It's a drawing app: a long press or drag should never highlight labels */
+      -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
     }
+    /* Text people type still needs to be selectable */
+    input, textarea { -webkit-user-select: text; user-select: text; }
 
     /* ══════════════════════════════
        SHARED: CANVAS
@@ -477,7 +482,7 @@
       padding: 20px 28px 32px;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 16px;
+      gap: 28px 16px;
       align-content: start;
       justify-content: start;
     }
@@ -508,43 +513,24 @@
     }
 
 
-    .ss-card {
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      background: var(--paper-warm);
-      cursor: pointer;
-      transition: border-color 0.15s;
-      touch-action: manipulation;
-      display: flex;
-      flex-direction: column;
-    }
-    .ss-card:active { border-color: var(--ink-muted); }
+    .ss-card { cursor: pointer; touch-action: manipulation; }
 
     .ss-thumb {
       width: 100%; aspect-ratio: 1;
       background: white;
-      border-bottom: 1px solid var(--border);
-      border-radius: var(--radius) var(--radius) 0 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
       display: flex; align-items: center; justify-content: center;
       overflow: hidden;
+      transition: border-color 0.15s;
     }
-    .ss-thumb-clickable {
-      cursor: pointer;
-      transition: opacity 0.15s;
-    }
-    .ss-thumb-clickable:active { opacity: 0.7; }
+    .ss-card:active .ss-thumb { border-color: var(--ink-muted); }
     .ss-thumb svg { width: 100%; height: 100%; }
     .ss-thumb-empty {
       font-size: 11px; color: var(--ink-muted); letter-spacing: 0.06em;
     }
 
-    .ss-card-body { 
-      padding: 10px 12px 12px;
-      overflow: visible;
-      min-height: fit-content;
-      background: white;
-      border-radius: 0 0 var(--radius) var(--radius);
-    }
+    .ss-card-body { padding: 10px 2px 0; }
     .ss-card-name {
       font-size: 12px; font-weight: 500; color: #1c1917 !important;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -557,52 +543,40 @@
       color: var(--accent);
       text-decoration: underline;
     }
-    .ss-card-meta { font-size: 10px; color: #78716c !important; line-height: 1.5; }
+    .ss-card-meta { font-size: 10px; color: var(--ink-soft); line-height: 1.5; }
 
-    .ss-card-actions {
-      display: flex; gap: 6px; margin-top: 8px;
+    /* Selecting sessions */
+    .ss-card { position: relative; }
+    .ss-check {
+      position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%;
+      border: 1.5px solid var(--ink-muted); background: var(--paper);
+      display: none; align-items: center; justify-content: center;
     }
-    .ss-card-btn {
-      flex: 1; padding: 5px 4px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: transparent;
-      font-family: 'DM Mono', monospace;
-      font-size: 9px; color: var(--ink-soft);
-      cursor: pointer; text-align: center;
-      touch-action: manipulation;
+    .ss-check svg { opacity: 0; }
+    .selecting .ss-check { display: flex; }
+    .selecting .ss-card.selected .ss-thumb { outline: 2px solid var(--ink); outline-offset: -1px; }
+    .ss-card.selected .ss-check { background: var(--ink); border-color: var(--ink); }
+    .ss-card.selected .ss-check svg { opacity: 1; }
+    .selecting .ss-card-name { cursor: pointer; color: #1c1917 !important; text-decoration: none; }
+    .ss-actions { display: flex; gap: 8px; align-items: center; }
+    .ss-actions[hidden] { display: none; }
+    .ss-new-btn.secondary { background: transparent; color: var(--ink-soft); box-shadow: inset 0 0 0 1px var(--border); }
+    .ss-new-btn[hidden] { display: none !important; }
+    .ss-new-btn.wide { width: auto; padding: 0 16px; min-height: 36px; font-size: 12px; }
+    .ss-new-btn.danger { background: var(--accent); }
+    .ss-new-btn:disabled { opacity: 0.35; cursor: default; }
+    #ss-count { font-size: 12px; color: var(--ink-soft); margin-right: 8px; }
+    @media (max-width: 599px) { .ss-new-btn.wide { height: 40px; } #ss-count { display: none; } }
+
+    #undo-toast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%); z-index: 10001;
+      display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 6px 0 20px; border-radius: 99px;
+      background: var(--ink); color: var(--paper); font-size: 12px; white-space: nowrap;
     }
-    .ss-card-btn:active { background: var(--paper-mid); }
-    .ss-card-btn.del { color: var(--accent); border-color: #fca58a; }
-    .ss-card-btn.del:active { background: var(--accent-light); }
-    
-    /* Storage indicator */
-    #storage-indicator {
-      font-size: 11px;
-      color: var(--ink-muted);
-    }
-    
-    .storage-bar {
-      width: 180px;
-      height: 4px;
-      background: var(--paper-mid);
-      border-radius: 2px;
-      overflow: hidden;
-      margin-top: 4px;
-    }
-    
-    .storage-bar-fill {
-      height: 100%;
-      background: var(--ink-muted);
-      transition: width 0.3s, background 0.3s;
-    }
-    
-    .storage-bar-fill.warning {
-      background: #f59e0b;
-    }
-    
-    .storage-bar-fill.critical {
-      background: var(--accent);
+    #undo-toast[hidden] { display: none; }
+    #undo-toast button {
+      height: 40px; padding: 0 16px; border: none; border-radius: 99px; background: transparent;
+      color: var(--accent-light); font: 500 12px 'DM Mono', monospace; cursor: pointer; touch-action: manipulation;
     }
 
     #app-version {
@@ -1096,10 +1070,13 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="storage-indicator" style="margin-top: 8px;"></div>
-      <div id="app-version">v209</div>
+      <div id="app-version" hidden>v210</div>
     </div>
-    <div style="display: flex; gap: 8px;">
+    <div class="ss-actions" id="ss-actions">
+      <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select sessions" hidden>
+        <span class="btn-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg></span>
+        <span class="btn-text">Select</span>
+      </button>
       <button class="ss-new-btn" id="ss-import-btn">
         <span class="btn-icon">↑</span>
         <span class="btn-text">Import</span>
@@ -1108,6 +1085,11 @@
         <span class="btn-icon">+</span>
         <span class="btn-text">New Session</span>
       </button>
+    </div>
+    <div class="ss-actions" id="ss-select-actions" hidden>
+      <span id="ss-count" aria-live="polite"></span>
+      <button class="ss-new-btn wide danger" id="ss-delete-btn" disabled>Delete</button>
+      <button class="ss-new-btn wide secondary" id="ss-cancel-btn">Cancel</button>
     </div>
     <input type="file" id="import-file-input" accept=".zip,.svg,.json,application/json" style="display: none;">
   </div>
@@ -1196,6 +1178,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="undo-toast" role="status" hidden><span></span><button>Undo</button></div>
 <div id="zoom-indicator">100%</div>
 <button id="zoom-reset">Reset zoom</button>
 <div id="update-toast">Update available — tap to reload</div>
@@ -1220,7 +1203,7 @@ let canvasColor = '#ffffff';
 // ── Stroke sizes ──
 // Widths are canvas units (300 per inch). Names are what people see; widths never appear in the UI.
 const STROKE_SIZES = [
-  { w: 8,  id: 'fine',    label: 'Fine' },
+  { w: 8,  id: 'light',   label: 'Light' },
   { w: 14, id: 'regular', label: 'Regular' },
   { w: 22, id: 'bold',    label: 'Bold' }
 ];
@@ -2192,21 +2175,51 @@ function setCanvasColor(c) {
   scheduleAutoSave();
 }
 
+function showColor() {
+  const dot = document.getElementById('mb-color-dot');
+  dot.style.background = currentColor;
+  dot.style.borderColor = (currentColor === '#f5f0eb') ? 'var(--ink)' : currentColor;
+  document.querySelectorAll('.swatch[data-color]').forEach(x => x.classList.toggle('active', x.dataset.color === currentColor));
+}
+
+// ── One marker per drawing ──
+// A drawing is plotted with a single marker, so changing the color or size changes every line.
+// attr is 'stroke' or 'stroke-width'
+let lastMarkerChange = null;
+function applyToAllStrokes(attr, value) {
+  if (strokes.every(p => p.getAttribute(attr) === String(value))) return;
+  // Dragging through several sizes counts as one change to undo
+  const last = lastMarkerChange, now = Date.now();
+  if (!(last && last.attr === attr && last.depth === undoStack.length && now - last.at < 1000)) saveToUndoStack();
+  lastMarkerChange = { attr, depth: undoStack.length, at: now };
+  strokes.forEach(p => p.setAttribute(attr, value));
+  if (attr === 'stroke-width') selHighlights.forEach(h => h.setAttribute('stroke-width', Number(value) + 10));
+  updateUI();
+  scheduleAutoSave();
+}
+
+// After opening or undoing, point the controls at the marker the drawing uses.
+// Drawings from before v210 can have several; those keep them until the color or size is changed.
+function syncMarker() {
+  lastMarkerChange = null;
+  if (!strokes.length) return;
+  const most = attr => {
+    const n = {};
+    strokes.forEach(p => { const v = p.getAttribute(attr); n[v] = (n[v] || 0) + 1; });
+    return Object.keys(n).reduce((a, b) => n[b] > n[a] ? b : a);
+  };
+  currentColor = most('stroke');
+  brushSize = nearestSize(Number(most('stroke-width')));
+  if (mode !== 'eraser') currentSize = brushSize;
+  showColor();
+  showSize();
+}
+
 function setColor(c) {
   currentColor = c;
-  const dot = document.getElementById('mb-color-dot');
-  dot.style.background = c;
-  dot.style.borderColor = (c === '#f5f0eb') ? 'var(--ink)' : c;
-  // If paths are selected in Move mode, recolor them all
-  if (mode === 'select' && selectedPaths.size > 0) {
-    saveToUndoStack();
-    for (const path of selectedPaths) {
-      path.setAttribute('stroke', c);
-    }
-    scheduleAutoSave();
-    return;
-  }
+  showColor();
   if (mode === 'eraser') setMode('draw');
+  applyToAllStrokes('stroke', c);
 }
 
 document.querySelectorAll('.swatch[data-color]').forEach(s => {
@@ -2252,6 +2265,7 @@ function setSize(w) {
   } else {
     brushSize = w;
     localStorage.setItem('uniglyph_brushSize', w);
+    applyToAllStrokes('stroke-width', w);
   }
   showSize();
 }
@@ -2341,6 +2355,7 @@ function doUndo() {
   clearSelection();
   const entry = undoStack.pop();
   deserializeCanvas(Array.isArray(entry) ? entry : entry.data);
+  syncMarker();
   contentTX = 0; contentTY = 0; strokeLayer.removeAttribute('transform');
   scheduleAutoSave();
   updateUI();
@@ -3063,11 +3078,6 @@ async function getSessions() {
   const all = await idbGetAll();
   return all.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 }
-async function removeSession(id) {
-  await dbReady;
-  await idbDelete(id);
-}
-
 function serializeCanvas() {
   return strokes.map(s => ({
     d:       s.getAttribute('d'),
@@ -3135,10 +3145,12 @@ function makeThumbnail(strokeData, bgColor) {
 }
 
 async function renderSessionScreen() {
-  updateStorageIndicator();
+  checkStorage();
   const sessions = await getSessions();
   const body = document.getElementById('ss-body');
   body.innerHTML = '';
+  document.getElementById('ss-select-btn').hidden = !sessions.length;
+  if (!sessions.length) selecting = false;
   if (!sessions.length) {
     body.className = 'ss-empty';
     body.innerHTML = `
@@ -3155,11 +3167,11 @@ async function renderSessionScreen() {
     try {
       const card = document.createElement('div');
       card.className = 'ss-card';
+      card.dataset.id = sess.id;
       
       // Create thumbnail container
       const thumbDiv = document.createElement('div');
-      thumbDiv.className = 'ss-thumb ss-thumb-clickable';
-      thumbDiv.dataset.id = sess.id;
+      thumbDiv.className = 'ss-thumb';
       
       const thumbBg = (sess.id === currentSessionId) ? canvasColor : (sess.canvasColor || '#ffffff');
       const thumb = makeThumbnail(sess.strokes, thumbBg);
@@ -3174,45 +3186,27 @@ async function renderSessionScreen() {
       cardBody.className = 'ss-card-body';
       
       const date = new Date(sess.updatedAt).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' });
-      const n = (sess.strokes || []).length;
-      
-      // Calculate session size
-      const sessJSON = JSON.stringify(sess);
-      const sessBytes = new Blob([sessJSON]).size;
-      const sessKB = (sessBytes / 1024).toFixed(1);
-      
+      const size = sess.canvasConfig || CANVAS_SIZES.a1;
+      const sizeName = size.id === 'custom' ? `Custom, ${Number(size.w)}" × ${Number(size.h)}"` : size.label;
       cardBody.innerHTML = `
         <div class="ss-card-name" data-id="${sess.id}"></div>
-        <div class="ss-card-meta">${date}<br>${n} stroke${n!==1?'s':''}, ${sessKB} KB</div>
-        <div class="ss-card-actions">
-          <button class="ss-card-btn open-btn" data-id="${sess.id}">Open</button>
-          <button class="ss-card-btn del" data-id="${sess.id}">Delete</button>
-        </div>`;
+        <div class="ss-card-meta"></div>`;
+      cardBody.querySelector('.ss-card-meta').append(sizeName, document.createElement('br'), date);
       cardBody.querySelector('.ss-card-name').textContent = sess.name;
       
       card.appendChild(thumbDiv);
       card.appendChild(cardBody);
+      card.insertAdjacentHTML('beforeend', '<div class="ss-check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#faf9f7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>');
+      card.addEventListener('click', () => selecting ? toggleSelected(sess.id) : openSession(sess.id));
       body.appendChild(card);
     } catch (err) {
       console.error('Error rendering session card:', sess.id, err);
     }
   });
-  body.querySelectorAll('.ss-thumb-clickable').forEach(thumb => {
-    thumb.addEventListener('click', e => { e.stopPropagation(); openSession(thumb.dataset.id); });
-  });
-  body.querySelectorAll('.open-btn').forEach(btn => {
-    btn.addEventListener('click', e => { e.stopPropagation(); openSession(btn.dataset.id); });
-  });
-  body.querySelectorAll('.ss-card-btn.del').forEach(btn => {
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      if (confirm('Delete this session?')) { deleteSession(btn.dataset.id); }
-    });
-  });
-  
   // Rename session by clicking name
   body.querySelectorAll('.ss-card-name').forEach(nameEl => {
     nameEl.addEventListener('click', async e => {
+      if (selecting) return; // the card handles it
       e.stopPropagation();
       const id = nameEl.getAttribute('data-id');
       const session = await idbGet(id);
@@ -3223,7 +3217,74 @@ async function renderSessionScreen() {
       }
     });
   });
+  showSelection();
 }
+
+// ── Selecting and deleting sessions ──
+let selecting = false;
+const selectedIds = new Set();
+
+function setSelecting(on) {
+  selecting = on;
+  selectedIds.clear();
+  showSelection();
+}
+
+function toggleSelected(id) {
+  if (!selectedIds.delete(id)) selectedIds.add(id);
+  showSelection();
+}
+
+function showSelection() {
+  const n = selectedIds.size;
+  document.getElementById('ss-body').classList.toggle('selecting', selecting);
+  document.querySelectorAll('.ss-card').forEach(c => c.classList.toggle('selected', selectedIds.has(c.dataset.id)));
+  document.getElementById('ss-actions').hidden = selecting;
+  document.getElementById('ss-select-actions').hidden = !selecting;
+  document.getElementById('ss-count').textContent = n ? `${n} selected` : 'Tap to select';
+  const del = document.getElementById('ss-delete-btn');
+  del.disabled = !n;
+  del.textContent = n ? `Delete ${n}` : 'Delete';
+}
+
+// Deleted sessions are held in memory until the message goes away, so Undo can put them back
+let deletedSessions = [], undoToastTimer = null;
+const undoToast = document.getElementById('undo-toast');
+
+function hideUndoToast() {
+  clearTimeout(undoToastTimer);
+  undoToast.hidden = true;
+  deletedSessions = [];
+}
+
+async function deleteSelected() {
+  const removed = [];
+  for (const id of selectedIds) {
+    const sess = await idbGet(id);
+    if (!sess) continue;
+    if (id === currentSessionId) { cancelAutoSave(); currentSessionId = null; }
+    await idbDelete(id);
+    removed.push(sess);
+  }
+  setSelecting(false);
+  await renderSessionScreen();
+  if (!removed.length) return;
+  hideUndoToast();
+  deletedSessions = removed;
+  undoToast.querySelector('span').textContent = `Deleted ${removed.length} session${removed.length !== 1 ? 's' : ''}`;
+  undoToast.hidden = false;
+  undoToastTimer = setTimeout(hideUndoToast, 8000);
+}
+
+undoToast.querySelector('button').addEventListener('click', async () => {
+  const back = deletedSessions;
+  hideUndoToast();
+  for (const sess of back) await idbPut(sess);
+  await renderSessionScreen();
+});
+document.getElementById('ss-select-btn').addEventListener('click', () => setSelecting(true));
+document.getElementById('ss-cancel-btn').addEventListener('click', () => setSelecting(false));
+document.getElementById('ss-delete-btn').addEventListener('click', deleteSelected);
 
 async function openSession(id) {
   await dbReady;
@@ -3259,17 +3320,12 @@ async function openSession(id) {
 
   // Clear undo/redo when switching sessions
   clearUndoStack();
+  syncMarker();
 
   // Re-center after layout settles — iOS may not update clientWidth synchronously
   requestAnimationFrame(() => {
     positionFrame(config.w / config.h);
   });
-}
-
-async function deleteSession(id) {
-  await removeSession(id);
-  if (currentSessionId === id) { cancelAutoSave(); currentSessionId = null; }
-  await renderSessionScreen();
 }
 
 function updateBadge(name) {
@@ -3380,42 +3436,15 @@ function showAutoSaveBadge() {
 }
 
 
-async function updateStorageIndicator() {
-  const indicator = document.getElementById('storage-indicator');
-  if (!indicator) return;
-
-  if (!navigator.storage || !navigator.storage.estimate) {
-    indicator.innerHTML = '';
-    return;
-  }
-
+async function checkStorage() {
+  if (!navigator.storage || !navigator.storage.estimate) return;
   try {
     const { usage, quota } = await navigator.storage.estimate();
-    const usedMB  = (usage  / 1024 / 1024).toFixed(1);
-    const quotaGB = (quota  / 1024 / 1024 / 1024).toFixed(1);
-    const percentage = quota > 0 ? Math.min(100, Math.round((usage / quota) * 100)) : 0;
-
-    let barClass = '';
-    if (percentage >= 90) barClass = 'critical';
-    else if (percentage >= 75) barClass = 'warning';
-
-    indicator.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <span>${usedMB} MB / ${quotaGB} GB</span>
-        <span style="color: var(--ink-muted);">${percentage}%</span>
-      </div>
-      <div class="storage-bar">
-        <div class="storage-bar-fill ${barClass}" style="width: ${percentage}%"></div>
-      </div>
-    `;
-
-    if (percentage >= 90 && !sessionStorage.getItem('storage-warning-shown')) {
+    if (quota > 0 && usage / quota >= 0.9 && !sessionStorage.getItem('storage-warning-shown')) {
       showToast('Storage almost full! Export and delete old sessions.', 5000);
       sessionStorage.setItem('storage-warning-shown', 'true');
     }
-  } catch {
-    indicator.innerHTML = '';
-  }
+  } catch { /* estimate unavailable */ }
 }
 
 function showSessionScreen() {
@@ -3425,6 +3454,8 @@ function showSessionScreen() {
   document.getElementById('mobile-toolbar').style.display = 'none';
 }
 function hideSessionScreen() {
+  setSelecting(false);
+  hideUndoToast();
   document.getElementById('session-screen').classList.add('hidden');
   document.getElementById('canvas-area').style.display = '';
   document.getElementById('mobile-toolbar').style.display = '';
