@@ -158,6 +158,13 @@
       display: none; z-index: 5;
       overflow: hidden;
     }
+    /* The part of the card the plotter can draw on. Shown on screen only; never saved or exported */
+    #marginGuide {
+      fill: none; pointer-events: none;
+      stroke: #8a8178; stroke-opacity: 0.45; stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+    #marginGuide.crossed { stroke: #e24b4a; stroke-opacity: 0.9; }
     /* Eraser / Move / Lasso: reveal out-of-bounds strokes */
     #canvasFrame.overflow-mode {
       overflow: visible;
@@ -408,7 +415,7 @@
       font-size: 12px; padding: 8px 18px; border-radius: 99px;
       opacity: 0; pointer-events: none;
       transition: opacity 0.25s, transform 0.25s;
-      z-index: 10001; white-space: nowrap;
+      z-index: 10001; width: max-content; max-width: calc(100vw - 32px); text-align: center; line-height: 1.4;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
@@ -807,6 +814,7 @@
             <rect id="canvasClipRect" x="0" y="0" width="10000" height="10000"/>
           </clipPath>
         </defs>
+        <rect id="marginGuide"/>
         <g id="strokeLayer"></g>
         <g id="selectionOverlay" style="pointer-events:none"></g>
         <circle id="eraserCursor" r="10" fill="none" stroke="#78716c" stroke-width="2" stroke-dasharray="5,5" display="none"/>
@@ -874,9 +882,9 @@
     </button>
   </div>
   <div class="sidebar-section">
-    <div class="sec-label">Canvas</div>
+    <div class="sec-label">Paper</div>
     <div>
-      <div class="swatch canvas-color-swatch" id="canvasColorSwatch" style="background:#ffffff;border:2px solid var(--border);overflow:hidden" title="Canvas color">
+      <div class="swatch canvas-color-swatch" id="canvasColorSwatch" style="background:#ffffff;border:2px solid var(--border);overflow:hidden" title="Paper color">
         <input type="color" id="colorPickerCanvas" value="#ffffff">
       </div>
     </div>
@@ -896,7 +904,7 @@
 <footer id="bottombar">
   <div id="session-name-badge"><span class="badge-dot"></span><span id="badge-text">Unsaved session</span></div>
   <div id="layerPills">
-    <span style="font-size:11px;color:var(--ink-muted)">Start drawing to see layers</span>
+    <span style="font-size:11px;color:var(--ink-muted)">Draw or write something</span>
   </div>
   <span id="status-msg"></span>
 </footer>
@@ -954,7 +962,7 @@
         <circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>
       </svg>
     </div>
-    <span class="mb-label">Brush</span>
+    <span class="mb-label">Size</span>
   </button>
   <button class="mb-btn" id="mb-undo-btn">
     <div class="mb-icon">
@@ -1004,10 +1012,10 @@
   <div class="tray-title">Options</div>
   <div class="more-grid">
     <button class="more-btn danger" id="mb-clear-btn">
-      <span class="btn-title">Clear</span><span class="btn-sub">All strokes</span>
+      <span class="btn-title">Clear</span><span class="btn-sub">All lines</span>
     </button>
     <label class="more-btn" id="mb-canvas-color-btn" style="position:relative;overflow:hidden;cursor:pointer;">
-      <span class="btn-title">Canvas</span><span class="btn-sub">Background color</span>
+      <span class="btn-title">Paper</span><span class="btn-sub">Color</span>
       <input type="color" id="colorPickerCanvasMobile" style="position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:0;cursor:pointer;">
     </label>
   </div>
@@ -1049,7 +1057,7 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v211</div>
+      <div id="app-version" hidden>v212</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select sessions" hidden>
@@ -1083,7 +1091,7 @@
     <input type="text" id="modal-input" placeholder="Session name" maxlength="40">
     
     <div id="modal-canvas-section" style="margin-top: 16px;">
-      <div style="font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; margin-bottom: 12px; color: #1c1917;">Canvas Size</div>
+      <div style="font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; margin-bottom: 12px; color: #1c1917;">Paper Size</div>
       
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
         <button class="canvas-size-btn active" data-canvas-size="a1">
@@ -1233,6 +1241,73 @@ const CANVAS_SIZES = {
   letter: { id: 'letter', label: 'Letter', w: 8.5, h: 11 }
 };
 const DPI = 300; // Pixels per inch for viewBox calculation
+
+// ── Margin ──
+// Blank border kept on every side so the pen never runs off the card, in inches
+const PLOT_MARGIN = 0.125;
+const marginGuide = document.getElementById('marginGuide');
+
+// Where the center of a line may go. Allows for half of the largest size, so changing the
+// size later can't push ink into the margin.
+function drawableArea() {
+  const vb = svg.viewBox.baseVal;
+  const inset = PLOT_MARGIN * DPI + STROKE_SIZES[STROKE_SIZES.length - 1].w / 2;
+  return { x0: inset, y0: inset, x1: vb.width - inset, y1: vb.height - inset };
+}
+
+function inDrawableArea(pos) {
+  const a = drawableArea();
+  return pos.x >= a.x0 && pos.x <= a.x1 && pos.y >= a.y0 && pos.y <= a.y1;
+}
+
+// The part of the line p→q inside the drawable area, or null if none of it is
+function clipToDrawable(p, q) {
+  const a = drawableArea(), dx = q.x - p.x, dy = q.y - p.y;
+  let t0 = 0, t1 = 1;
+  for (const [d, room] of [[-dx, p.x - a.x0], [dx, a.x1 - p.x], [-dy, p.y - a.y0], [dy, a.y1 - p.y]]) {
+    if (d === 0) { if (room < 0) return null; continue; }
+    const t = room / d;
+    if (d < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+  }
+  if (t0 > t1) return null;
+  return { from: { x: p.x + dx * t0, y: p.y + dy * t0 }, to: { x: p.x + dx * t1, y: p.y + dy * t1 }, leaves: t1 < 1 };
+}
+
+// Smallest shift that brings a box inside the drawable area, or null if it's too big to fit
+function shiftIntoDrawable({ x, y, width, height }) {
+  const a = drawableArea();
+  if (width > a.x1 - a.x0 + 0.5 || height > a.y1 - a.y0 + 0.5) return null;
+  return {
+    x: Math.max(a.x0 - x, Math.min(a.x1 - width - x, 0)),
+    y: Math.max(a.y0 - y, Math.min(a.y1 - height - y, 0))
+  };
+}
+
+function boxAround(paths) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of paths) {
+    const b = p.getBBox();
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height);
+  }
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+// Drawings from before v212 can have ink in the margin
+function inkInMargin() {
+  const vb = svg.viewBox.baseVal, m = PLOT_MARGIN * DPI - 0.5;
+  return strokes.some(p => {
+    const b = p.getBBox(), r = Number(p.getAttribute('stroke-width')) / 2;
+    return b.x - r < m || b.y - r < m || b.x + b.width + r > vb.width - m || b.y + b.height + r > vb.height - m;
+  });
+}
+function updateMarginGuide() {
+  const vb = svg.viewBox.baseVal, m = PLOT_MARGIN * DPI;
+  marginGuide.setAttribute('x', m); marginGuide.setAttribute('y', m);
+  marginGuide.setAttribute('width', Math.max(0, vb.width - 2 * m));
+  marginGuide.setAttribute('height', Math.max(0, vb.height - 2 * m));
+  marginGuide.classList.toggle('crossed', inkInMargin());
+}
 
 
 // ── Zoom / pan state ──
@@ -1397,11 +1472,12 @@ function strokeIntersectsLasso(path, polygon) {
 
 function clampSelectionOffset(tx, ty) {
   if (!selInitialBBox) return { x: tx, y: ty };
-  const vbW = svg.viewBox.baseVal.width, vbH = svg.viewBox.baseVal.height;
   const { x, y, width, height } = selInitialBBox;
-  const margin = 50;
-  const clampedX = Math.max(margin - x - width,  Math.min(vbW - margin - x, tx));
-  const clampedY = Math.max(margin - y - height, Math.min(vbH - margin - y, ty));
+  const a = drawableArea();
+  // If the selection is bigger than the drawable area, let it slide but never leave a gap inside
+  const clamp = (v, p, q) => Math.max(Math.min(p, q), Math.min(Math.max(p, q), v));
+  const clampedX = clamp(tx, a.x0 - x, a.x1 - x - width);
+  const clampedY = clamp(ty, a.y0 - y, a.y1 - y - height);
   return { x: clampedX, y: clampedY };
 }
 
@@ -1553,6 +1629,39 @@ function smoothPoints(pts) {
   return d;
 }
 
+let gestureSaved = false; // one touch can make several lines if it crosses the margin; Undo removes them together
+let lastPenPos = null;    // last pen position, including in the margin
+
+function beginLine(pos) {
+  if (!gestureSaved) { saveToUndoStack(); gestureSaved = true; }
+  points = [pos];
+  strokeStartTime = Date.now();
+  currentPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  currentPath.setAttribute('fill', 'none');
+  currentPath.setAttribute('stroke', currentColor);
+  currentPath.setAttribute('stroke-width', currentSize);
+  currentPath.setAttribute('stroke-linecap', 'round');
+  currentPath.setAttribute('stroke-linejoin', 'round');
+  currentPath.setAttribute('opacity', STROKE_OPACITY);
+  currentPath.setAttribute('d', `M ${pos.x} ${pos.y}`);
+  strokeLayer.appendChild(currentPath);
+}
+
+// Keep the line, or drop it if it's only a tap
+function finishLine(d) {
+  if (points.length >= 2) {
+    currentPath.setAttribute('d', d || smoothPoints(points));
+    currentPath.dataset.t0 = strokeStartTime;
+    currentPath.dataset.t1 = Date.now();
+    strokes.push(currentPath);
+    scheduleAutoSave();
+  } else {
+    currentPath.remove();
+  }
+  currentPath = null; points = [];
+  updateUI();
+}
+
 function startStroke(e) {
   e.preventDefault();
   if (mode === 'lasso') {
@@ -1645,19 +1754,10 @@ function startStroke(e) {
   isDrawing = true;
   points = [pos];
   if (mode === 'draw') {
-    // Save state before starting new stroke
-    saveToUndoStack();
-    
-    strokeStartTime = Date.now();
-    currentPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    currentPath.setAttribute('fill', 'none');
-    currentPath.setAttribute('stroke', currentColor);
-    currentPath.setAttribute('stroke-width', currentSize);
-    currentPath.setAttribute('stroke-linecap', 'round');
-    currentPath.setAttribute('stroke-linejoin', 'round');
-    currentPath.setAttribute('opacity', STROKE_OPACITY);
-    currentPath.setAttribute('d', `M ${pos.x} ${pos.y}`);
-    strokeLayer.appendChild(currentPath);
+    gestureSaved = false;
+    lastPenPos = pos;
+    // In the margin, the line starts once the pen crosses into the drawable area
+    if (inDrawableArea(pos)) beginLine(pos); else points = [];
   } else if (mode === 'eraser') {
     // Save state before starting to erase
     saveToUndoStack();
@@ -1723,18 +1823,23 @@ function continueStroke(e) {
       eraseAt(pos);
     }
   } else {
+    const part = clipToDrawable(lastPenPos, pos);
+    lastPenPos = pos;
+    if (!part) return;
+    if (!currentPath) beginLine(part.from);
     // Distance-based sampling: only add point if it's >SAMPLE_DISTANCE from last point
-    // and within the canvas bounds (prevents strokes from extending outside the canvas)
-    if (!inCanvasBounds(pos)) return;
-    if (points.length === 0) {
-      points.push(pos);
-    } else {
-      const last = points[points.length - 1];
-      const dist = Math.hypot(pos.x - last.x, pos.y - last.y);
-      if (dist >= SAMPLE_DISTANCE) {
-        points.push(pos);
-      }
+    const last = points[points.length - 1];
+    const dist = Math.hypot(part.to.x - last.x, part.to.y - last.y);
+    if (part.leaves) {
+      // End the line at the margin, unless the jump looks like a stylus lifting off
+      const prev = points[points.length - 2];
+      const step = prev ? Math.hypot(last.x - prev.x, last.y - prev.y) : dist;
+      if (dist > 0 && dist <= Math.max(50, step * 3)) points.push(part.to);
+      const end = points[points.length - 1];
+      finishLine(points.length > 2 ? `${smoothPoints(points)} L ${end.x} ${end.y}` : null);
+      return;
     }
+    if (dist >= SAMPLE_DISTANCE) points.push(part.to);
     if (points.length > 2) currentPath.setAttribute('d', smoothPoints(points));
   }
 }
@@ -1762,10 +1867,20 @@ function endStroke(e) {
       isRotating = false;
       if (Math.abs(rotateDelta) > 0.5) {
         saveToUndoStack();
+        const before = new Map([...selectedPaths].map(p => [p, p.getAttribute('d')]));
+        const fitBefore = shiftIntoDrawable(boxAround(selectedPaths));
         for (const path of selectedPaths) {
-          const baked = rotatePath(path.getAttribute('d'), rotateDelta, rotateCX, rotateCY);
-          path.setAttribute('d', baked);
           path.removeAttribute('transform');
+          path.setAttribute('d', rotatePath(before.get(path), rotateDelta, rotateCX, rotateCY));
+        }
+        // Turning can push lines into the margin: nudge them back, or put them back if they can't fit
+        const shift = shiftIntoDrawable(boxAround(selectedPaths));
+        const undoTurn = !shift && fitBefore;
+        if (undoTurn) { undoStack.pop(); showToast("That doesn't fit inside the margin"); }
+        for (const path of selectedPaths) {
+          let baked = undoTurn ? before.get(path) : path.getAttribute('d');
+          if (shift && (shift.x || shift.y)) baked = offsetPath(baked, shift.x, shift.y);
+          path.setAttribute('d', baked);
           const h = selHighlights.get(path);
           if (h) { h.setAttribute('d', baked); h.removeAttribute('transform'); }
         }
@@ -1826,18 +1941,7 @@ function endStroke(e) {
         points.pop();
       }
     }
-    if (points.length >= 2) currentPath.setAttribute('d', smoothPoints(points));
-    // Only save strokes with at least 2 points (prevents accidental tap dots)
-    if (points.length >= 2) {
-      currentPath.dataset.t0 = strokeStartTime;
-      currentPath.dataset.t1 = Date.now();
-      strokes.push(currentPath);
-      scheduleAutoSave();
-    } else {
-      // Remove single-point strokes
-      currentPath.remove();
-    }
-    updateUI(); currentPath = null; points = [];
+    finishLine();
   }
 }
 
@@ -1981,6 +2085,7 @@ svg.addEventListener('mouseup', e => {
 
 svg.addEventListener('mouseleave', e => {
   if (isPanning) { isPanning = false; svg.style.cursor = mode === 'eraser' ? 'none' : 'crosshair'; return; }
+  if (mode === 'draw') continueStroke(e); // take the line up to the margin
   endStroke(e);
   eraserCursor.setAttribute('display', 'none');
 });
@@ -2010,7 +2115,8 @@ canvasArea.addEventListener('touchmove', e => {
   e.preventDefault();
   if (e.touches.length === 2) {
     isPinching = true;
-    if (isDrawing && currentPath) { currentPath.remove(); currentPath = null; isDrawing = false; }
+    if (isDrawing && currentPath) { currentPath.remove(); currentPath = null; }
+    isDrawing = false;
     const t0 = e.touches[0], t1 = e.touches[1];
     const dist    = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
     const midX    = (t0.clientX + t1.clientX) / 2;
@@ -2284,6 +2390,8 @@ function applyCanvasSize(config) {
   // Set viewBox
   svg.setAttribute('viewBox', `0 0 ${viewBoxW} ${viewBoxH}`);
   
+  updateMarginGuide();
+
   // Position frame
   const ratio = config.w / config.h;
   positionFrame(ratio, viewBoxW, viewBoxH);
@@ -2341,7 +2449,7 @@ function doUndo() {
 }
 
 function doClear() {
-  if (!strokes.length) { showToast('Canvas already empty'); return; }
+  if (!strokes.length) { showToast('Paper is already blank'); return; }
   
   // Save current state before clearing
   saveToUndoStack();
@@ -2493,7 +2601,7 @@ function buildLottie() {
 
 async function doExportLottie() {
   if (!strokes.length) { showToast('Nothing to export'); return; }
-  if (!canvasConfig) { showToast('No canvas size set'); return; }
+  if (!canvasConfig) { showToast('No paper size set'); return; }
   const lottie = buildLottie();
   const strokeCount = lottie.layers.length - 1; // minus background layer
 
@@ -2513,7 +2621,7 @@ async function doExportLottie() {
   a.href = url; a.download = `${sessionName}.json`;
   document.body.appendChild(a); a.click();
   document.body.removeChild(a); URL.revokeObjectURL(url);
-  showToast(`Lottie exported — ${strokeCount} stroke${strokeCount!==1?'s':''}`);
+  showToast(`Lottie exported — ${strokeCount} line${strokeCount!==1?'s':''}`);
 }
 
 // ── Lottie Preview ──
@@ -2735,7 +2843,7 @@ async function doExportMp4() {
 
 async function doPreviewLottie() {
   if (!strokes.length) { showToast('Nothing to play'); return; }
-  if (!canvasConfig) { showToast('No canvas size set'); return; }
+  if (!canvasConfig) { showToast('No paper size set'); return; }
   const sess = currentSessionId ? await idbGet(currentSessionId) : null;
   openLottiePreview(buildLottie(), (sess && sess.name) || 'Playback');
 }
@@ -2807,7 +2915,7 @@ async function doExport() {
 
   // Canvas config determines export dimensions
   if (!canvasConfig) {
-    showToast('No canvas size set');
+    showToast('No paper size set');
     return;
   }
   
@@ -2891,6 +2999,7 @@ function getLayerMap() {
 }
 
 function updateUI() {
+  updateMarginGuide();
   const map = getLayerMap();
   const keys = Object.keys(map).sort((a, b) => {
     const [aw, ac] = a.split('|'); const [bw, bc] = b.split('|');
@@ -2898,7 +3007,7 @@ function updateUI() {
   });
   layerPills.innerHTML = '';
   if (!keys.length) {
-    layerPills.innerHTML = '<span style="font-size:11px;color:var(--ink-muted)">Start drawing to see layers</span>';
+    layerPills.innerHTML = '<span style="font-size:11px;color:var(--ink-muted)">Draw or write something</span>';
     return;
   }
   keys.forEach(key => {
@@ -2906,7 +3015,7 @@ function updateUI() {
     const n = pathEls.length;
     const pill = document.createElement('div');
     pill.className = 'layer-pill';
-    pill.innerHTML = `<span class="pill-dot" style="background:${color};border:1px solid rgba(0,0,0,0.12)"></span>${strokeSize(w)?.label || 'Other'}, ${n} stroke${n !== 1 ? 's' : ''}`;
+    pill.innerHTML = `<span class="pill-dot" style="background:${color};border:1px solid rgba(0,0,0,0.12)"></span>${strokeSize(w)?.label || 'Other'}, ${n} line${n !== 1 ? 's' : ''}`;
     layerPills.appendChild(pill);
   });
   
@@ -3241,6 +3350,7 @@ async function deleteSelected() {
     await idbDelete(id);
     removed.push(sess);
   }
+  await flushAutoSave(); // deleting may have made room for a drawing that couldn't be saved
   setSelecting(false);
   await renderSessionScreen();
   if (!removed.length) return;
@@ -3263,7 +3373,10 @@ document.getElementById('ss-delete-btn').addEventListener('click', deleteSelecte
 
 async function openSession(id) {
   await dbReady;
-  if (!(await flushAutoSave())) return;
+  if (!(await flushAutoSave())) {
+    if (id === currentSessionId) hideSessionScreen(); // back to the unsaved drawing, still on the canvas
+    return;
+  }
   const sess = await idbGet(id);
   if (!sess) return;
   currentSessionId = id;
@@ -3296,6 +3409,7 @@ async function openSession(id) {
   // Clear undo/redo when switching sessions
   clearUndoStack();
   syncMarker();
+  if (inkInMargin()) showToast('Some lines are outside the margin and may not plot', 4000);
 
   // Re-center after layout settles — iOS may not update clientWidth synchronously
   requestAnimationFrame(() => {
@@ -3377,7 +3491,7 @@ async function flushAutoSave() {
   } catch (err) {
     console.error('Save failed:', err);
     if (currentSessionId === id) hasUnsavedChanges = true;
-    showToast('Couldn’t save — storage may be full. Export your drawing.', 5000);
+    showToast('Couldn’t save. Storage may be full, so delete sessions you no longer need.', 5000);
     return false;
   }
 }
@@ -3704,7 +3818,7 @@ document.getElementById('import-file-input').addEventListener('change', async (e
     // Detect canvas size from the first SVG
     const detectedConfig = detectCanvasConfig(svgEls[0]);
     if (!detectedConfig) {
-      showToast('Could not determine canvas size from file');
+      showToast('Could not determine paper size from file');
       e.target.value = '';
       return;
     }
@@ -3713,7 +3827,7 @@ document.getElementById('import-file-input').addEventListener('change', async (e
     const allStrokes = svgEls.flatMap(extractStrokesFromSvg);
 
     if (allStrokes.length === 0) {
-      showToast('No strokes found in import');
+      showToast('No lines found in import');
       e.target.value = '';
       return;
     }
@@ -3728,7 +3842,7 @@ document.getElementById('import-file-input').addEventListener('change', async (e
       updatedAt: Date.now()
     });
     await renderSessionScreen();
-    showToast(`Imported "${baseName}" — ${allStrokes.length} stroke${allStrokes.length !== 1 ? 's' : ''} (${detectedConfig.label})`);
+    showToast(`Imported "${baseName}" — ${allStrokes.length} line${allStrokes.length !== 1 ? 's' : ''} (${detectedConfig.label})`);
   } catch (err) {
     console.error('Import error:', err);
     showToast('Import failed — invalid file');
@@ -3746,7 +3860,9 @@ document.getElementById('ss-new-btn').addEventListener('click', () => {
 // Home buttons — always go back to session screen
 async function goHome() {
   closeTray();
-  if (!(await flushAutoSave())) return; // stay on the drawing if it can't be saved
+  // If saving fails, still go home so there's a way to free up space. The unsaved drawing stays
+  // on the hidden canvas, and is saved after a delete or shown again by tapping its tile.
+  await flushAutoSave();
   showSessionScreen();
 }
 document.getElementById('homeTablet').addEventListener('click', goHome);
