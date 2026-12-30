@@ -72,8 +72,6 @@
   <title>Uniglyph</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="lottie_light.min.js" defer></script>
-  <script src="mp4-muxer.js" defer></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -187,7 +185,7 @@
       align-items: center; gap: 4px; padding: 8px 0;
       border-bottom: 1px solid var(--border);
     }
-    .sidebar-section:last-child { border-bottom: none; margin-top: auto; }
+    .sidebar-section:last-child { border-bottom: none; }
 
     .sec-label {
       font-size: 9px; letter-spacing: 0.12em;
@@ -216,20 +214,23 @@
     .tool-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
     .tool-btn.active svg path, .tool-btn.active svg circle { stroke: var(--paper); }
 
-    /* Stroke size: Fine / Regular / Bold */
+    /* Stroke and eraser size: Small / Medium / Large */
     /* Three-stop size slider. The whole box is the touch area; the range input provides keyboard and screen reader support */
-    .size-picker { width: 70px; text-align: center; }
-    .size-slider { position: relative; height: 32px; touch-action: none; cursor: pointer; }
+    .size-picker { width: 70px; touch-action: none; cursor: pointer; }
+    .size-slider { position: relative; height: 32px; }
     .size-slider input[type=range] {
       position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; background: none;
     }
     .size-slider input[type=range]:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-sm); }
     .size-track { position: absolute; left: 9px; right: 9px; top: 50%; height: 4px; margin-top: -2px; background: var(--border); }
     .size-stop { position: absolute; top: 50%; border-radius: 50%; background: var(--border); transform: translate(-50%, -50%); }
-    .size-name { font-size: 11px; font-weight: 500; color: var(--ink); }
+    .size-labels { position: relative; height: 16px; margin: -2px 9px 0; }
+    .size-labels span { position: absolute; transform: translateX(-50%); font-size: 11px; color: #78716c; }
+    .size-labels span.active { font-weight: 500; color: var(--ink); }
     #tray-size .size-picker { width: 240px; margin: 0 auto; }
     #tray-size .size-slider { height: 44px; }
-    #tray-size .size-name { font-size: 13px; }
+    #tray-size .size-labels { height: 20px; }
+    #tray-size .size-labels span { font-size: 13px; }
 
     input[type=range] {
       -webkit-appearance: none; appearance: none; width: 56px; height: 4px;
@@ -250,11 +251,6 @@
     .action-btn:hover { background: var(--paper-mid); }
     .action-btn.danger { color: var(--accent); border-color: #fca58a; }
     .action-btn.danger:hover { background: var(--accent-light); }
-    .action-btn.export-btn {
-      width: 52px; height: 44px; background: var(--ink); color: var(--paper);
-      border-color: var(--ink); font-size: 8.5px; line-height: 1.5;
-    }
-    .action-btn.export-btn:hover { background: var(--ink-soft); }
 
     .size-btn {
       width: 64px; padding: 5px 4px; border-radius: var(--radius-sm);
@@ -894,11 +890,6 @@
     <button class="action-btn" id="undoTablet">Undo</button>
     <button class="action-btn danger" id="clearTablet">Clear</button>
   </div>
-  <div class="sidebar-section">
-    <button class="action-btn export-btn" id="exportTablet">Export<br>Layers<br>.zip</button>
-    <button class="action-btn" id="previewLottieTablet" style="margin-top:6px;font-size:8.5px">Playback</button>
-    <button class="action-btn export-btn" id="exportLottieTablet" style="margin-top:6px">Export<br>Lottie<br>.json</button>
-  </div>
 </aside>
 
 <!-- TABLET BOTTOM BAR -->
@@ -1019,18 +1010,6 @@
       <span class="btn-title">Canvas</span><span class="btn-sub">Background color</span>
       <input type="color" id="colorPickerCanvasMobile" style="position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:0;cursor:pointer;">
     </label>
-<button class="more-btn export-style full-row" id="mb-export-btn">
-      <span class="btn-title">Export Layers .zip</span>
-      <span class="btn-sub">Download SVG layers</span>
-    </button>
-<button class="more-btn full-row" id="mb-preview-lottie-btn">
-      <span class="btn-title">Playback</span>
-      <span class="btn-sub">Set speed, export MP4</span>
-    </button>
-<button class="more-btn export-style full-row" id="mb-export-lottie-btn">
-      <span class="btn-title">Export Lottie .json</span>
-      <span class="btn-sub">Animated drawing file</span>
-    </button>
   </div>
 </div>
 
@@ -1070,14 +1049,14 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v210</div>
+      <div id="app-version" hidden>v211</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select sessions" hidden>
         <span class="btn-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg></span>
         <span class="btn-text">Select</span>
       </button>
-      <button class="ss-new-btn" id="ss-import-btn">
+      <button class="ss-new-btn" id="ss-import-btn" hidden>
         <span class="btn-icon">↑</span>
         <span class="btn-text">Import</span>
       </button>
@@ -1091,7 +1070,7 @@
       <button class="ss-new-btn wide danger" id="ss-delete-btn" disabled>Delete</button>
       <button class="ss-new-btn wide secondary" id="ss-cancel-btn">Cancel</button>
     </div>
-    <input type="file" id="import-file-input" accept=".zip,.svg,.json,application/json" style="display: none;">
+    <input type="file" id="import-file-input" accept=".zip,.svg" style="display: none;">
   </div>
   <div class="ss-divider"></div>
   <div id="ss-body"></div>
@@ -1203,9 +1182,9 @@ let canvasColor = '#ffffff';
 // ── Stroke sizes ──
 // Widths are canvas units (300 per inch). Names are what people see; widths never appear in the UI.
 const STROKE_SIZES = [
-  { w: 8,  id: 'light',   label: 'Light' },
-  { w: 14, id: 'regular', label: 'Regular' },
-  { w: 22, id: 'bold',    label: 'Bold' }
+  { w: 8,  id: 'small',  label: 'Small',  short: 'S' },
+  { w: 14, id: 'medium', label: 'Medium', short: 'M' },
+  { w: 22, id: 'large',  label: 'Large',  short: 'L' }
 ];
 // Drawings from before v205 and imported files can have other widths; those return undefined.
 const strokeSize = w => STROKE_SIZES.find(s => s.w === Number(w));
@@ -2188,12 +2167,12 @@ function showColor() {
 let lastMarkerChange = null;
 function applyToAllStrokes(attr, value) {
   if (strokes.every(p => p.getAttribute(attr) === String(value))) return;
+  clearSelection(); // the change is to the whole drawing, not just the selected lines
   // Dragging through several sizes counts as one change to undo
   const last = lastMarkerChange, now = Date.now();
   if (!(last && last.attr === attr && last.depth === undoStack.length && now - last.at < 1000)) saveToUndoStack();
   lastMarkerChange = { attr, depth: undoStack.length, at: now };
   strokes.forEach(p => p.setAttribute(attr, value));
-  if (attr === 'stroke-width') selHighlights.forEach(h => h.setAttribute('stroke-width', Number(value) + 10));
   updateUI();
   scheduleAutoSave();
 }
@@ -2227,8 +2206,7 @@ document.querySelectorAll('.swatch[data-color]').forEach(s => {
     document.querySelectorAll('.swatch[data-color]').forEach(x => x.classList.remove('active'));
     s.classList.add('active');
     setColor(s.dataset.color);
-    // Keep tray open on mobile when paths are selected so user can keep picking
-    if (s.closest('#tray-color') && !(mode === 'select' && selectedPaths.size > 0)) closeTray();
+    if (s.closest('#tray-color')) closeTray();
   });
 });
 
@@ -2242,8 +2220,9 @@ document.querySelectorAll('.size-picker').forEach(picker => {
   const last = STROKE_SIZES.length - 1;
   picker.innerHTML = `<div class="size-slider"><div class="size-track">${
     STROKE_SIZES.map((s, i) => `<span class="size-stop" style="left:${i / last * 100}%;width:${6 + i * 3}px;height:${6 + i * 3}px"></span>`).join('')
-  }</div><input type="range" min="0" max="${last}" step="1" aria-label="Size"></div><div class="size-name" aria-hidden="true"></div>`;
-  const slider = picker.querySelector('.size-slider');
+  }</div><input type="range" min="0" max="${last}" step="1" aria-label="Size"></div><div class="size-labels" aria-hidden="true">${
+    STROKE_SIZES.map((s, i) => `<span style="left:${i / last * 100}%">${s.short}</span>`).join('')
+  }</div>`;
   const input = picker.querySelector('input');
   input.addEventListener('input', () => setSize(STROKE_SIZES[input.value].w));
 
@@ -2253,8 +2232,8 @@ document.querySelectorAll('.size-picker').forEach(picker => {
     const i = Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * last);
     if (STROKE_SIZES[i].w !== currentSize) setSize(STROKE_SIZES[i].w);
   };
-  slider.addEventListener('pointerdown', e => { slider.setPointerCapture(e.pointerId); pick(e); });
-  slider.addEventListener('pointermove', e => { if (slider.hasPointerCapture(e.pointerId)) pick(e); });
+  picker.addEventListener('pointerdown', e => { picker.setPointerCapture(e.pointerId); pick(e); });
+  picker.addEventListener('pointermove', e => { if (picker.hasPointerCapture(e.pointerId)) pick(e); });
 });
 
 function setSize(w) {
@@ -2276,7 +2255,7 @@ function showSize() {
     const input = p.querySelector('input');
     input.value = i;
     input.setAttribute('aria-valuetext', STROKE_SIZES[i].label);
-    p.querySelector('.size-name').textContent = STROKE_SIZES[i].label;
+    p.querySelectorAll('.size-labels span').forEach((x, k) => x.classList.toggle('active', k === i));
   });
 }
 
@@ -2801,6 +2780,8 @@ window.addEventListener('keydown', e => {
   }
 }, true);
 
+// Not in the interface since v211. Kept for making plotting files (doExport) and a future card preview
+// (doExportLottie, doPreviewLottie, which also need lottie_light.min.js and mp4-muxer.js loaded).
 async function doExport() {
   const map = getLayerMap(), keys = Object.keys(map);
   if (!keys.length) { showToast('Nothing to export'); return; }
@@ -2886,7 +2867,6 @@ async function doExport() {
 
 document.getElementById('undoTablet').addEventListener('click', doUndo);
 document.getElementById('clearTablet').addEventListener('click', doClear);
-document.getElementById('exportTablet').addEventListener('click', doExport);
 document.getElementById('mb-undo-btn').addEventListener('click', doUndo);
 document.getElementById('mb-clear-btn').addEventListener('click', () => { doClear(); closeTray(); });
 document.getElementById('colorPickerCanvasMobile').addEventListener('click', () => {
@@ -2896,11 +2876,6 @@ document.getElementById('colorPickerCanvasMobile').addEventListener('click', () 
 document.getElementById('colorPickerCanvasMobile').addEventListener('input', e => {
   setCanvasColor(e.target.value);
 });
-document.getElementById('mb-export-btn').addEventListener('click', () => { doExport(); closeTray(); });
-document.getElementById('exportLottieTablet').addEventListener('click', doExportLottie);
-document.getElementById('previewLottieTablet').addEventListener('click', doPreviewLottie);
-document.getElementById('mb-preview-lottie-btn').addEventListener('click', () => { doPreviewLottie(); closeTray(); });
-document.getElementById('mb-export-lottie-btn').addEventListener('click', () => { doExportLottie(); closeTray(); });
 
 // ── Layer UI ──
 function getLayerMap() {
@@ -3441,7 +3416,7 @@ async function checkStorage() {
   try {
     const { usage, quota } = await navigator.storage.estimate();
     if (quota > 0 && usage / quota >= 0.9 && !sessionStorage.getItem('storage-warning-shown')) {
-      showToast('Storage almost full! Export and delete old sessions.', 5000);
+      showToast('Storage almost full! Delete sessions you no longer need.', 5000);
       sessionStorage.setItem('storage-warning-shown', 'true');
     }
   } catch { /* estimate unavailable */ }
@@ -3697,16 +3672,6 @@ function extractStrokesFromSvg(svgEl) {
 document.getElementById('import-file-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-
-  // Lottie files open in the view-only player; they don't become sessions
-  if (/\.json$/i.test(file.name)) {
-    e.target.value = '';
-    let data = null;
-    try { data = JSON.parse(await file.text()); } catch (err) { /* handled below */ }
-    if (!isLottie(data)) { showToast('Not a Lottie animation file'); return; }
-    openLottiePreview(data, file.name.replace(/\.json$/i, ''));
-    return;
-  }
 
   try {
     const isZip = /\.zip$/i.test(file.name);
