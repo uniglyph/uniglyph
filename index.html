@@ -681,17 +681,20 @@
 
     .ss-thumb {
       width: 100%; aspect-ratio: 1;
-      background: white;
-      border: 1px solid var(--border);
+      position: relative;
+      background: #dbbf9d url(preview/tile-table.webp) center / cover;
       border-radius: var(--radius);
-      display: flex; align-items: center; justify-content: center;
       overflow: hidden;
-      transition: border-color 0.15s;
     }
-    .ss-card:active .ss-thumb { border-color: var(--ink-muted); }
-    .ss-thumb svg { width: 100%; height: 100%; }
+    .ss-thumb.a2 { background-image: url(preview/tile-front.webp); }
+    .ss-card:active .ss-thumb { opacity: 0.85; }
+    /* The card on the table. The A2 card is in the picture, so only its lines go here; older sizes get a plain one */
+    .ss-paper { position: absolute; display: flex; align-items: center; justify-content: center; }
+    .ss-thumb:not(.a2) .ss-paper { background: #f2e8da; box-shadow: 2px 2px 3px rgba(60,40,20,0.55); }
+    .ss-paper svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; mix-blend-mode: multiply; }
+    .ss-paper .tint { position: absolute; inset: 0; mix-blend-mode: multiply; }
     .ss-thumb-empty {
-      font-size: 11px; color: var(--ink-muted); letter-spacing: 0.06em;
+      position: relative; font-size: 10px; color: #78716c; letter-spacing: 0.04em; text-align: center;
     }
 
     .ss-card-body { padding: 10px 2px 0; }
@@ -1225,7 +1228,7 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v223</div>
+      <div id="app-version" hidden>v224</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select cards" hidden>
@@ -2823,12 +2826,20 @@ function drawScene(name, cw, x, y) {
   scene.replaceChildren(put(scenePic(SCENE.table), [0, 0, SCENE.size, SCENE.size]), put(scenePic(SCENE.sides[name].src), box));
   return { left: left + paper[0] * k, top: top + paper[1] * k };
 }
+const previewed = new Set(); // cards previewed since the app was opened
+// A card's first preview starts on the front. After that it opens on the side being worked on, unless that side is blank
+function firstPreviewSide() {
+  if (!previewScreen.hidden) return previewSide; // already open, such as after changing where the card is going
+  const start = previewed.has(currentSessionId) && hasLines(side) ? side : 'cover';
+  previewed.add(currentSessionId);
+  return start;
+}
 function openPreview() {
   closeTray();
   clearSelection();
+  previewSide = firstPreviewSide();
   previewScreen.hidden = false;
   tintBars(true);
-  previewSide = 'cover';
   drawPreview();
   startPlayback();
   document.getElementById('pv-edit').focus({ preventScroll: true });
@@ -3991,39 +4002,40 @@ function deserializeCanvas(data) {
   updateUI();
 }
 
-function makeThumbnail(strokeData, bgColor) {
-  if (!strokeData || !strokeData.length) return null;
-  const size = 160;
-  // get bounding box of all paths
-  const tmp = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  tmp.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-  tmp.style.position = 'absolute'; tmp.style.visibility = 'hidden';
-  document.body.appendChild(tmp);
-  const paths = strokeData.map(sd => {
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', sd.d); p.setAttribute('stroke', sd.stroke);
-    p.setAttribute('stroke-width', sd.width); p.setAttribute('fill', 'none');
-    p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
-    p.setAttribute('opacity', sd.opacity); tmp.appendChild(p); return p;
-  });
-  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
-  paths.forEach(p => {
-    try {
-      const bb = p.getBBox();
-      minX=Math.min(minX,bb.x); minY=Math.min(minY,bb.y);
-      maxX=Math.max(maxX,bb.x+bb.width); maxY=Math.max(maxY,bb.y+bb.height);
-    } catch(e) {}
-  });
-  document.body.removeChild(tmp);
-  if (!isFinite(minX)) return null;
-  const pad = 8;
-  const vw = maxX - minX + pad*2, vh = maxY - minY + pad*2;
-  const pathsHTML = strokeData.map(sd =>
-    `<path d="${sd.d.replace(/"/g,'&quot;')}" stroke="${sd.stroke}" stroke-width="${sd.width}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${sd.opacity}"/>`
-  ).join('');
-  const bg = paperShade(bgColor);
-  const bgRect = `<rect x="${minX-pad-9999}" y="${minY-pad-9999}" width="${vw+19998}" height="${vh+19998}" fill="${bg}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-pad} ${minY-pad} ${vw} ${vh}" width="${size}" height="${size}" style="background:${bg}">${bgRect}${pathsHTML}</svg>`;
+// A card's front on the table, the same picture Preview uses. Lines are plain here: marker edges are too small to see
+const TILE_PAPER = { left: 17.97, top: 9.28, width: 61.64, height: 79.75 }; // where the A2 card is in tile-front.webp, in percent
+function makeThumbnail(sess, bgColor) {
+  const thumb = document.createElement('div'), paper = document.createElement('div');
+  const { w, h } = sess.canvasConfig || CANVAS_SIZES.a1, a2 = Number(w) === 4.25 && Number(h) === 5.5;
+  thumb.className = 'ss-thumb' + (a2 ? ' a2' : '');
+  paper.className = 'ss-paper';
+  let at = TILE_PAPER;
+  if (!a2) { const k = 80 / Math.max(w, h); at = { left: 50 - w * k / 2, top: 50 - h * k / 2, width: w * k, height: h * k }; }
+  for (const [side, n] of Object.entries(at)) paper.style[side] = n + '%';
+  if (bgColor && !/^(#fff|#ffffff|white)$/i.test(bgColor)) {
+    const tint = document.createElement('div');
+    tint.className = 'tint'; tint.style.background = bgColor;
+    paper.append(tint);
+  }
+  if (sess.strokes?.length) {
+    const NS = 'http://www.w3.org/2000/svg', pic = document.createElementNS(NS, 'svg');
+    pic.setAttribute('viewBox', `0 0 ${w * DPI} ${h * DPI}`);
+    pic.setAttribute('preserveAspectRatio', 'none');
+    for (const k of sess.strokes) {
+      const p = document.createElementNS(NS, 'path');
+      for (const [a, v] of Object.entries({ d: k.d, fill: 'none', stroke: k.stroke, 'stroke-width': k.width, opacity: k.opacity, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(a, v);
+      pic.append(p);
+    }
+    paper.append(pic);
+  } else {
+    // Don't call a card empty when there's something inside or on the envelope
+    const note = document.createElement('span');
+    note.className = 'ss-thumb-empty';
+    note.textContent = sess.inside?.strokes?.length || sess.envelope?.strokes?.length ? 'Blank front' : 'Empty';
+    paper.append(note);
+  }
+  thumb.append(paper);
+  return thumb;
 }
 
 async function renderSessionScreen() {
@@ -4051,18 +4063,8 @@ async function renderSessionScreen() {
       card.className = 'ss-card';
       card.dataset.id = sess.id;
       
-      // Create thumbnail container
-      const thumbDiv = document.createElement('div');
-      thumbDiv.className = 'ss-thumb';
-      
-      const thumbBg = (sess.id === currentSessionId) ? canvasColor : (sess.canvasColor || '#ffffff');
-      const thumb = makeThumbnail(sess.strokes, thumbBg); // always the front; the inside is in sess.inside
-      if (thumb) {
-        thumbDiv.innerHTML = thumb;
-      } else {
-        // Don't call a card empty when there's something inside or on the envelope
-        thumbDiv.innerHTML = `<span class="ss-thumb-empty">${sess.inside?.strokes?.length || sess.envelope?.strokes?.length ? 'Blank front' : 'Empty'}</span>`;
-      }
+      const thumbBg = (sess.id === currentSessionId) ? canvasColor : sess.canvasColor;
+      const thumbDiv = makeThumbnail(sess, thumbBg); // always the front; the inside is in sess.inside
       
       // Create card body
       const cardBody = document.createElement('div');
