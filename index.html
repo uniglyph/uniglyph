@@ -215,11 +215,28 @@
     /* Preview */
     #preview-screen {
       position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
-      background: var(--paper-mid); color: var(--ink); font: 400 12px 'DM Mono', monospace;
+      background: #dbbf9d; color: var(--ink); font: 400 12px 'DM Mono', monospace;
       padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
     }
     #preview-screen[hidden] { display: none; }
     #preview-screen button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+    /* The table fills the screen; everything else sits on top of it */
+    #pv-scene { position: absolute; inset: 0; overflow: hidden; background: #dbbf9d; }
+    /* iPhone and iPad Safari color the area behind their bars from whatever is fixed along that edge, or else the page background.
+       They hold on to that color until the element is gone, so the drawing screen has to be removed, not just covered, for the bars to match the table */
+    html.previewing, html.previewing body { background: #dbbf9d; }
+    html.previewing :is(#canvas-area, #sidebar, #bottombar, #mobile-toolbar, #tray-backdrop, #tray-color, #tray-size, #tray-more, #next-btn, #side-switch, #zoom-reset, #zoom-indicator, #name-modal, #send-modal:not(.shown)) { display: none !important; }
+    /* and fade the wood into that color, so it doesn't stop at a hard line. Only those devices support touch-callout */
+    @supports (-webkit-touch-callout: none) {
+      #pv-scene::after {
+        content: ''; position: absolute; inset: 0; pointer-events: none;
+        background: linear-gradient(#dbbf9d 12px, rgba(219,191,157,0)) top / 100% 64px no-repeat, linear-gradient(rgba(219,191,157,0), #dbbf9d calc(100% - 12px)) bottom / 100% 64px no-repeat;
+      }
+    }
+    /* Above Preview, below the window that asks where the card is going */
+    .bar-tint { position: fixed; left: 0; right: 0; height: 12px; z-index: 10000; background: #dbbf9d; pointer-events: none; }
+    #pv-scene img { position: absolute; max-width: none; pointer-events: none; user-select: none; -webkit-user-select: none; }
+    #preview-screen > :not(#pv-scene):not(#pv-cart) { position: relative; }
     .pv-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 16px; }
     #preview-screen #pv-cart { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 16px); min-height: 42px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 500; }
     #pv-edit { justify-self: start; min-width: 72px; min-height: 42px; border: 1px solid var(--border); border-radius: 99px; background: var(--paper); font-weight: 500; }
@@ -228,18 +245,19 @@
     #pv-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
     .pv-foot { padding: 12px 16px 20px; text-align: center; line-height: 1.6; }
     #pv-side { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-    #pv-card { position: relative; overflow: hidden; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.12), 0 8px 24px rgba(28,25,23,0.12); }
+    #pv-card { position: absolute; }
+    /* Lets the paper's light and shadow show through the ink */
+    #pv-card canvas { mix-blend-mode: multiply; }
     @media (max-width: 599px) {
       .pv-head { display: flex; justify-content: space-between; padding: 10px 8px; }
       /* Not enough room beside the switch, so it goes along the bottom */
-      #preview-screen #pv-cart { position: static; flex-shrink: 0; margin: 0 16px 20px; min-height: 48px; }
+      #preview-screen #pv-cart { position: relative; top: auto; right: auto; flex-shrink: 0; margin: 0 16px 20px; min-height: 48px; }
       .pv-foot { padding-bottom: 12px; }
       #pv-edit { min-width: 62px; }
       #pv-switch button { padding: 0 12px; font-size: 11px; }
     }
     .pv-foot p + p { margin-top: 2px; }
     #pv-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    #pv-fold { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; background: rgba(138,129,120,0.35); }
     .pv-base { position: relative; }
     #preview-screen #pv-play { position: absolute; right: 16px; top: 4px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--paper); }
     #preview-screen #pv-play[hidden] { display: none; }
@@ -295,7 +313,7 @@
       position: absolute;
       border: 2px dashed rgba(100,90,80,0.4);
       border-radius: 2px;
-      background: #ffffff;
+      background: #fcf9f2;
       display: none; z-index: 5;
       overflow: hidden;
     }
@@ -1207,7 +1225,7 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v218</div>
+      <div id="app-version" hidden>v223</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select cards" hidden>
@@ -1329,13 +1347,14 @@
   <div class="modal">
     <div class="modal-title" id="send-title">Where is this card going?</div>
     <button class="send-option" data-send="someone"><b><span>Mail it to someone</span><span class="send-price"></span></b><span>Your handwriting on the envelope, stamped and mailed for you.</span></button>
-    <button class="send-option" data-send="home"><b><span>Send it to me</span><span>Included</span></b><span>Comes with a blank white envelope.</span></button>
+    <button class="send-option" data-send="home"><b><span>Send it to me</span><span>Included</span></b><span>Comes with a blank envelope.</span></button>
     <div class="modal-btns"><button class="modal-btn" id="send-cancel">Not yet</button></div>
   </div>
 </div>
 
 <!-- Preview -->
 <div id="preview-screen" role="dialog" aria-modal="true" aria-label="Preview" hidden>
+  <div id="pv-scene"></div>
   <div class="pv-head"><button id="pv-edit">Edit</button><div id="pv-switch" role="group" aria-label="Side to preview"></div></div>
   <div id="pv-side"></div>
   <div class="pv-base"><div class="pv-foot" id="pv-foot"></div><button id="pv-play" hidden></button></div>
@@ -1478,6 +1497,8 @@ function boxAround(paths) {
 
 // Drawings from before v212 can have ink in the margin
 function inkInMargin() {
+  // Lines can't be measured while Preview has the drawing screen off the page. It's checked again when Preview closes
+  if (!canvasArea.getClientRects().length) return false;
   const m = marginBox();
   return strokes.some(p => {
     const b = p.getBBox(), r = Number(p.getAttribute('stroke-width')) / 2 - 0.5;
@@ -2490,9 +2511,12 @@ document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.addEventListene
 document.querySelectorAll('.mb-btn[data-tool]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.tool)));
 
 // ── Color ──
+// The card stock is a subtle ivory. Cards are still saved as white; this only changes how white paper looks on screen
+const IVORY = '#fcf9f2';
+const paperShade = c => !c || /^(#fff|#ffffff|white)$/i.test(c) ? IVORY : c;
 function setCanvasColor(c) {
   canvasColor = c;
-  canvasFrame.style.background = c;
+  canvasFrame.style.background = paperShade(c);
   const swatch = document.getElementById('canvasColorSwatch');
   if (swatch) {
     swatch.style.background = c;
@@ -2736,15 +2760,24 @@ document.getElementById('next-btn').addEventListener('click', () => {
   else openPreview();
 });
 
+let sendModalGone = 0;
 function openSendModal() {
   closeTray();
   sendModal.querySelectorAll('.send-option').forEach(b => b.setAttribute('aria-pressed', b.dataset.send === sendTo));
   sendModal.inert = false;
+  // Over Preview it's removed from the page while closed, so put it back before fading in
+  clearTimeout(sendModalGone);
+  sendModal.classList.add('shown');
+  void sendModal.offsetWidth;
   sendModal.classList.add('open');
   sendModal.querySelector('.send-option').focus({ preventScroll: true });
 }
 function closeSendModal() {
   sendModal.classList.remove('open');
+  sendModalGone = setTimeout(() => { // after the fade
+    sendModal.classList.remove('shown');
+    if (!previewScreen.hidden) tintStrips(true); // the bars dimmed along with the screen
+  }, 300);
   sendModal.inert = true;
 }
 document.getElementById('send-cancel').addEventListener('click', closeSendModal);
@@ -2760,16 +2793,73 @@ sendModal.querySelectorAll('.send-option').forEach(b => b.addEventListener('clic
 }));
 
 let previewSide = 'cover';
+const WIDE_ZOOM = 0.85; // how much of the space the card fills in Preview on tablets and computers. Phones use all of it
+
+// ── Preview scene: Blender renders of the table and the blank cards (sources in the uniglyph-render folder) ──
+// Positions are in pixels of the full table render. `box` is where each picture goes, `paper` is where its paper is.
+// `above` is how many inches the open flap reaches past the top of the paper.
+const SCENE = { size: 4096, table: 'preview/table.webp', sides: {
+  cover:    { src: 'preview/front.webp',    box: [1492, 1408, 2604, 2688], paper: [1685, 1577.5, 2412.3, 2518.6] },
+  inside:   { src: 'preview/inside.webp',   box: [1152, 1408, 2944, 2688], paper: [1321.8, 1578.1, 2774.2, 2517.9] },
+  envelope: { src: 'preview/envelope.webp', box: [1440, 1300, 2700, 2520], paper: [1556.6, 1675, 2539.4, 2421.9], above: 1.65 }
+} };
+// Kept in memory so changing sides doesn't flash
+const scenePics = {};
+function scenePic(src) {
+  if (!scenePics[src]) { scenePics[src] = new Image(); scenePics[src].alt = ''; scenePics[src].src = src; }
+  return scenePics[src];
+}
+function loadScene() { [SCENE.table, ...Object.values(SCENE.sides).map(v => v.src)].forEach(scenePic); }
+window.addEventListener('load', () => setTimeout(loadScene, 2000));
+// Lines the table up with a card cw wide centered at x, y. Returns where the paper ends up.
+function drawScene(name, cw, x, y) {
+  const scene = document.getElementById('pv-scene'), { box, paper } = SCENE.sides[name];
+  const k = cw / (paper[2] - paper[0]), full = SCENE.size * k;
+  // Keep the table reaching every edge of the screen, even if the card has to move a little
+  const keep = (c, room) => full < room ? room / 2 : Math.min(full / 2, Math.max(room - full / 2, c));
+  x = keep(x, scene.clientWidth); y = keep(y, scene.clientHeight);
+  const left = x - full / 2, top = y - full / 2;
+  const put = (pic, [x0, y0, x1, y1]) => { pic.style.cssText = `left:${left + x0 * k}px;top:${top + y0 * k}px;width:${(x1 - x0) * k}px;height:${(y1 - y0) * k}px`; return pic; };
+  scene.replaceChildren(put(scenePic(SCENE.table), [0, 0, SCENE.size, SCENE.size]), put(scenePic(SCENE.sides[name].src), box));
+  return { left: left + paper[0] * k, top: top + paper[1] * k };
+}
 function openPreview() {
   closeTray();
   clearSelection();
   previewScreen.hidden = false;
+  tintBars(true);
   previewSide = 'cover';
   drawPreview();
   startPlayback();
   document.getElementById('pv-edit').focus({ preventScroll: true });
 }
-function closePreview() { previewScreen.hidden = true; stopPlayback(); }
+function closePreview() { previewScreen.hidden = true; tintBars(false); stopPlayback(); }
+// The browser's own bars match the table while Preview is open. Older Safari and Android read theme-color instead of the background
+function tintBars(on) {
+  document.documentElement.classList.toggle('previewing', on);
+  // The screen may have been resized or turned while the drawing screen was away
+  if (!on && canvasConfig) { positionFrame(); clampPan(); applyZoom(); updateMarginGuide(); }
+  tintStrips(on);
+  document.querySelector('meta[name="theme-color"]')?.remove();
+  if (on) document.head.append(Object.assign(document.createElement('meta'), { name: 'theme-color', content: '#dbbf9d' }));
+}
+// iPhone Safari reads its bar colors once and keeps them until something pinned to that edge is added or removed.
+// New strips each time make it look again. They match the faded edge of the table, so they can't be seen.
+let stripsTimer = 0;
+function tintStrips(on) {
+  clearTimeout(stripsTimer);
+  const swap = () => {
+    document.querySelectorAll('.bar-tint').forEach(e => e.remove());
+    if (on) for (const edge of ['top', 'bottom']) {
+      const e = document.createElement('div');
+      e.className = 'bar-tint'; e.style[edge] = '-5px'; // Safari needs over 10px, but the buttons start at 10px
+      document.body.append(e);
+    }
+  };
+  if (on && !CSS.supports('-webkit-touch-callout', 'none')) return; // only iPhone and iPad Safari need them
+  swap();
+  if (on) stripsTimer = setTimeout(swap, 350); // and once more when everything has settled
+}
 // Edit opens whichever side is being previewed
 document.getElementById('pv-edit').addEventListener('click', () => editFromPreview(previewSide));
 function editFromPreview(name) { closePreview(); switchSide(name); }
@@ -2797,21 +2887,26 @@ function drawPreview() {
     p.append(text + ' ', b);
     return p;
   };
-  foot.replaceChildren(line(sendTo === 'someone' ? `Mailing to someone, +${MAIL_PRICE}` : 'Sending to you, with a blank white envelope', 'Change', openSendModal));
+  foot.replaceChildren(line(sendTo === 'someone' ? `Mailing to someone, +${MAIL_PRICE}` : 'Sending to you, with a blank envelope', 'Change', openSendModal));
   for (const name of shown) if (!hasLines(name)) {
     foot.append(line(name === 'envelope' ? 'The envelope has no address yet.' : `The ${names[name].toLowerCase()} is blank.`, name === 'envelope' ? 'Write it' : 'Add something', () => editFromPreview(name)));
   }
 
   // The side being previewed, as large as fits
   const box = document.getElementById('pv-side'), { w, h } = paperSize(previewSide);
-  const scale = Math.max(10, Math.min((box.clientWidth - 32) / w, (box.clientHeight - 24) / h));
+  const above = SCENE.sides[previewSide].above || 0;
+  const zoom = window.innerWidth >= 600 ? WIDE_ZOOM : 1;
+  const scale = Math.max(10, zoom * Math.min((box.clientWidth - 32) / w, (box.clientHeight - 40) / (h + above)));
   const dpr = Math.min(window.devicePixelRatio || 1, 2), cw = w * scale, ch = h * scale;
   const card = document.createElement('div');
   card.id = 'pv-card';
   card.setAttribute('role', 'img');
   card.setAttribute('aria-label', names[previewSide]);
-  card.style.cssText = `width:${cw}px;height:${ch}px;background:${canvasColor}`;
-  if (previewSide === 'inside') { const fold = document.createElement('div'); fold.id = 'pv-fold'; card.append(fold); }
+  const area = box.getBoundingClientRect(), screen = previewScreen.getBoundingClientRect();
+  const spot = drawScene(previewSide, cw, area.left - screen.left + area.width / 2, area.top - screen.top + (area.height + above * scale) / 2);
+  card.style.cssText = `width:${cw}px;height:${ch}px;left:${spot.left}px;top:${spot.top}px`;
+  // Older cards can have colored paper; the renders are white, so tint them
+  if (!/^(#fff|#ffffff|white)$/i.test(canvasColor)) document.getElementById('pv-scene').append(Object.assign(document.createElement('div'), { style: `position:absolute;left:${spot.left}px;top:${spot.top}px;width:${cw}px;height:${ch}px;background:${canvasColor};mix-blend-mode:multiply` }));
   // Finished lines stay on the first layer; only the line being drawn is redrawn, on the second
   player.ink = ['done', 'now'].map(() => {
     const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -2821,16 +2916,16 @@ function drawPreview() {
     card.append(c);
     return g;
   });
-  box.replaceChildren(card);
+  document.getElementById('pv-scene').append(card);
   player.w = w * DPI; player.h = h * DPI;
-  player.drawn = 0;
+  player.drawn = player.inked = 0;
   if (player.lines.length) paintPlayback();
 }
 
 // ── Preview playback: the side draws itself in the order and at the pace it was drawn ──
 const PLAY_MAX_MS = 8000;  // long drawings are sped up to fit
 const PLAY_HOLD_MS = 4000; // then the finished side stays up before it starts again
-const player = { lines: [], ink: [], total: 0, time: 0, drawn: 0, playing: false, frame: 0, last: 0, w: 0, h: 0 };
+const player = { lines: [], ink: [], total: 0, time: 0, drawn: 0, inked: 0, playing: false, frame: 0, last: 0, w: 0, h: 0 };
 const PLAY_ICONS = { play: '<path d="M4 2.5v11l9.5-5.5z"/>', pause: '<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>' };
 
 function startPlayback() {
@@ -2843,7 +2938,7 @@ function startPlayback() {
   const sum = lines.reduce((n, l) => n + l.ms, 0), speed = Math.min(1, PLAY_MAX_MS / (sum || 1));
   let at = 0;
   for (const l of lines) { l.start = at; at += l.ms * speed; l.end = at; }
-  Object.assign(player, { lines, total: at, time: 0, drawn: 0 });
+  Object.assign(player, { lines, total: at, time: 0, drawn: 0, inked: 0 });
   // People who ask their device for less motion see the finished side, and can still press play
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (still) player.time = at;
@@ -2863,7 +2958,7 @@ function setPlaying(on) {
   if (on) player.frame = requestAnimationFrame(tickPlayback);
 }
 document.getElementById('pv-play').addEventListener('click', () => {
-  if (!player.playing && player.time >= player.total) { player.time = 0; player.drawn = 0; clearInk(); }
+  if (!player.playing && player.time >= player.total) { player.time = 0; player.drawn = player.inked = 0; clearInk(); }
   setPlaying(!player.playing);
 });
 function tickPlayback(now) {
@@ -2873,21 +2968,145 @@ function tickPlayback(now) {
   if (!sendModal.classList.contains('open')) {
     const finished = player.time >= player.total;
     player.time += step;
-    if (player.time >= player.total + PLAY_HOLD_MS) { player.time = 0; player.drawn = 0; clearInk(); }
+    if (player.time >= player.total + PLAY_HOLD_MS) { player.time = 0; player.drawn = player.inked = 0; clearInk(); }
     else if (!finished) paintPlayback();
   }
   player.frame = requestAnimationFrame(tickPlayback);
 }
 function clearInk(layers = player.ink) { layers.forEach(g => g.clearRect(0, 0, player.w, player.h)); }
+// ── Paint marker look: solid color with slightly uneven edges, blunt ends, and heavier sharp turns (Posca PC-1MC, 3M, 5M) ──
+// Only in Preview. Saved lines and plotting files keep their exact shape.
+const MARKER_WOBBLE = 1; // how uneven the edges are: 0 is clean, 1 is a Posca on paper, 2 is rough
+// Repeatable noise fixed to the paper, so an edge keeps its shape while the line draws. Straight between points, for long flat sections
+function edgeNoise(x, y, size) {
+  x /= size; y /= size;
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+  const at = (a, b) => { let h = Math.imul(a, 374761393) + Math.imul(b, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  return ((at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v) * 2 - 1;
+}
+const edgeWobble = (x, y, w) => MARKER_WOBBLE * w * (0.085 * edgeNoise(x, y, w * 1.8) + 0.05 * edgeNoise(x + 50, y, w * 0.75) + 0.02 * edgeNoise(x, y + 70, w * 0.28));
+
+// Evenly spaced points along a line. Worked out here because the browser's getPointAtLength is very slow on long lines
+function linePoints(l, step) {
+  const runs = [], tokens = l.d.match(/[a-z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) || [];
+  let cmd = '', i = 0, x = 0, y = 0, simple = true;
+  const num = () => Number(tokens[i++]), to = (px, py) => { runs.at(-1).push({ x: px, y: py }); x = px; y = py; };
+  while (i < tokens.length) {
+    if (/[a-z]/i.test(tokens[i])) cmd = tokens[i++];
+    if (cmd === 'M') { runs.push([]); to(num(), num()); cmd = 'L'; }
+    else if (cmd === 'L' && runs.length) to(num(), num());
+    else if ((cmd === 'Q' || cmd === 'C') && runs.length) {
+      const c = [x, y, ...Array.from({ length: cmd === 'Q' ? 4 : 6 }, num)], k = c.length / 2;
+      let reach = 0;
+      for (let j = 1; j < k; j++) reach += Math.hypot(c[j * 2] - c[j * 2 - 2], c[j * 2 + 1] - c[j * 2 - 1]);
+      const n = Math.min(200, Math.max(1, Math.ceil(reach / step)));
+      for (let j = 1; j <= n; j++) {
+        const t = j / n, u = 1 - t, m = k === 3 ? [u * u, 2 * u * t, t * t] : [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+        to(m.reduce((a, f, q) => a + f * c[q * 2], 0), m.reduce((a, f, q) => a + f * c[q * 2 + 1], 0));
+      }
+    } else { simple = false; break; }
+  }
+  if (!simple || !runs.length) { // a kind of path the app doesn't make, such as an imported one
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'), n = Math.max(1, Math.ceil(l.len / step));
+    el.setAttribute('d', l.d);
+    runs.splice(0, runs.length, Array.from({ length: n + 1 }, (_, j) => { const { x, y } = el.getPointAtLength(l.len * j / n); return { x, y }; }));
+  }
+  const pts = [];
+  runs.forEach((run, r) => {
+    const out = [{ x: run[0].x, y: run[0].y, gap: r > 0 }];
+    let left = step;
+    for (let j = 1; j < run.length; j++) {
+      const a = run[j - 1], b = run[j], d = Math.hypot(b.x - a.x, b.y - a.y);
+      let at = left;
+      for (; at <= d; at += step) out.push({ x: a.x + (b.x - a.x) * at / d, y: a.y + (b.y - a.y) * at / d });
+      left = at - d;
+    }
+    const end = run.at(-1);
+    out.push({ x: end.x, y: end.y });
+    pts.push(...out);
+  });
+  return pts;
+}
+
+// Works out a line's outline once, the first time it's drawn
+function outlineLine(l) {
+  const w = Number(l.width), h = w / 2, step = Math.max(1.5, w / 6);
+  const pts = linePoints(l, step), n = pts.length - 1;
+  const reach = 3; // points to look ahead and behind for direction
+  pts.forEach((p, i) => {
+    const a = p.gap ? p : pts[Math.max(0, i - 1)], b = pts[i + 1]?.gap ? p : pts[Math.min(n, i + 1)], d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const nx = -(b.y - a.y) / d * h, ny = (b.x - a.x) / d * h;
+    const r1 = 1 + edgeWobble(p.x + nx, p.y + ny, w) / h, r2 = 1 + edgeWobble(p.x - nx, p.y - ny, w) / h;
+    p.lx = p.x + nx * r1; p.ly = p.y + ny * r1; p.rx = p.x - nx * r2; p.ry = p.y - ny * r2;
+    if (i >= reach && i <= n - reach) {
+      const c = pts[i - reach], e = pts[i + reach];
+      let turn = Math.abs(Math.atan2(e.y - p.y, e.x - p.x) - Math.atan2(p.y - c.y, p.x - c.x));
+      if (turn > Math.PI) turn = Math.PI * 2 - turn;
+      p.turn = turn;
+    }
+  });
+  // One heavier spot per sharp turn
+  pts.forEach((p, i) => { p.corner = p.turn > 1.1 && !(p.turn < (pts[i - 1]?.turn || 0)) && !(p.turn <= (pts[i + 1]?.turn || 0)); });
+  return pts;
+}
+
+// Inks a line from point `from` to point `to`. Pieces overlap, so adding more later leaves no seam
+function paintLine(g, l, from, to) {
+  const w = Number(l.width), h = w / 2, pts = l.outline, last = pts.length - 1;
+  g.globalAlpha = 1;
+  g.fillStyle = l.stroke;
+  let shape = new Path2D();
+  const spot = (p, size) => {
+    for (let a = 0; a < 18; a++) {
+      const c = Math.cos(a / 18 * Math.PI * 2), d = Math.sin(a / 18 * Math.PI * 2), r = h * size + edgeWobble(p.x + c * h, p.y + d * h, w);
+      shape[a ? 'lineTo' : 'moveTo'](p.x + c * r, p.y + d * r);
+    }
+    shape.closePath();
+  };
+  // Every piece runs the same way around, so overlapping pieces join up instead of cutting holes
+  const quad = (a, b) => {
+    const c = [[a.lx, a.ly], [b.lx, b.ly], [b.rx, b.ry], [a.rx, a.ry]];
+    const area = c.reduce((sum, [x, y], i) => { const [x2, y2] = c[(i + 1) % 4]; return sum + x * y2 - x2 * y; }, 0);
+    if (area < 0) c.reverse();
+    c.forEach(([x, y], i) => shape[i ? 'lineTo' : 'moveTo'](x, y));
+    shape.closePath();
+  };
+  for (let i = from; i <= to; i++) {
+    const p = pts[i], open = i === 0 || p.gap;
+    if (!open) quad(pts[i - 1], p);
+    if (open) spot(p, 1.1);
+    else if (p.corner) spot(p, 1.12);
+    else if (i === last || pts[i + 1].gap) spot(p, 1);
+    else fillBend(shape, p, h * 0.84);
+    // Small batches: one big shape that overlaps itself is very slow to fill
+    if ((i - from) % 40 === 39) { g.fill(shape); shape = new Path2D(); }
+  }
+  g.fill(shape);
+}
+// Fills the inside of tight bends, where the edge pieces alone can leave slivers
+function fillBend(shape, p, r) { shape.moveTo(p.x + r, p.y); shape.arc(p.x, p.y, r, 0, Math.PI * 2); }
+
 function paintPlayback() {
   const [done, now] = player.ink, { lines, time } = player;
-  const ink = (g, l) => { g.globalAlpha = Number(l.opacity) || 1; g.strokeStyle = l.stroke; g.lineWidth = Number(l.width); g.stroke(l.path); };
   clearInk([now]);
-  while (player.drawn < lines.length && lines[player.drawn].end <= time + 0.01) ink(done, lines[player.drawn++]);
+  // Older drawings can have see-through lines, where overlapping pieces would show. Those keep the plain look
+  const plain = (g, l) => { g.globalAlpha = Number(l.opacity); g.strokeStyle = l.stroke; g.lineWidth = Number(l.width); g.stroke(l.path); };
+  const clear = l => Number(l.opacity) > 0 && Number(l.opacity) < 1;
+  while (player.drawn < lines.length && lines[player.drawn].end <= time + 0.01) {
+    const l = lines[player.drawn++];
+    if (clear(l)) { done.setLineDash([]); plain(done, l); }
+    else { l.outline ||= outlineLine(l); paintLine(done, l, player.inked, l.outline.length - 1); }
+    player.inked = 0;
+  }
   const l = lines[player.drawn];
   if (!l || time <= l.start) return;
-  now.setLineDash([l.len * (time - l.start) / (l.end - l.start), l.len + 10]);
-  ink(now, l);
+  const part = (time - l.start) / (l.end - l.start);
+  if (clear(l)) { now.setLineDash([l.len * part, l.len + 10]); plain(now, l); return; }
+  // Only the new ink is added each frame, straight onto the finished layer. The marker's rounded tip sits on the other one
+  const pts = l.outline ||= outlineLine(l), to = Math.min(pts.length - 1, Math.round((pts.length - 1) * part));
+  if (to >= player.inked) { paintLine(done, l, player.inked, to); player.inked = to + 1; }
+  const p = pts[to];
+  now.globalAlpha = 1; now.fillStyle = l.stroke; now.beginPath(); now.arc(p.x, p.y, Number(l.width) / 2, 0, Math.PI * 2); now.fill();
 }
 window.addEventListener('resize', () => { if (!previewScreen.hidden) drawPreview(); });
 document.addEventListener('keydown', e => {
@@ -2956,7 +3175,7 @@ async function turnCard(to) {
   const page = (name, x, cls) => {
     const el = document.createElement('div');
     el.className = 'page ' + cls;
-    el.style.background = canvasColor;
+    el.style.background = paperShade(canvasColor);
     el.innerHTML = `<svg viewBox="${x} 0 ${W} ${H}" preserveAspectRatio="none"></svg>`;
     for (const k of sides[name].strokes) {
       const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -3802,7 +4021,7 @@ function makeThumbnail(strokeData, bgColor) {
   const pathsHTML = strokeData.map(sd =>
     `<path d="${sd.d.replace(/"/g,'&quot;')}" stroke="${sd.stroke}" stroke-width="${sd.width}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="${sd.opacity}"/>`
   ).join('');
-  const bg = bgColor || '#ffffff';
+  const bg = paperShade(bgColor);
   const bgRect = `<rect x="${minX-pad-9999}" y="${minY-pad-9999}" width="${vw+19998}" height="${vh+19998}" fill="${bg}"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX-pad} ${minY-pad} ${vw} ${vh}" width="${size}" height="${size}" style="background:${bg}">${bgRect}${pathsHTML}</svg>`;
 }
