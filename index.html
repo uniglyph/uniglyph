@@ -128,7 +128,7 @@
     /* Zoom percentage, top right; fades out shortly after zooming stops */
     #zoom-indicator {
       position: fixed; z-index: 20;
-      top: calc(env(safe-area-inset-top, 0px) + 16px);
+      top: calc(env(safe-area-inset-top, 0px) + 62px);
       right: calc(env(safe-area-inset-right, 0px) + 16px);
       padding: 6px 12px; border-radius: 99px;
       background: var(--ink); color: var(--paper);
@@ -140,8 +140,8 @@
     /* Shown while zoomed, where there are no zoom buttons (tablet and phone) */
     #zoom-reset {
       position: fixed; z-index: 20; display: none;
-      top: calc(env(safe-area-inset-top, 0px) + 12px);
-      right: calc(env(safe-area-inset-right, 0px) + 12px);
+      top: calc(env(safe-area-inset-top, 0px) + 60px);
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
       min-height: 36px; padding: 0 14px; border: 0; border-radius: 99px;
       background: var(--ink); color: var(--paper);
       font: 500 12px 'DM Mono', monospace; font-variant-numeric: tabular-nums; cursor: pointer;
@@ -184,6 +184,59 @@
       width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box;
       background: var(--side-color, transparent); border: 1px solid var(--side-ring, currentColor);
     }
+
+    /* Next / Preview */
+    #next-btn {
+      position: fixed; z-index: 20; min-height: 42px; padding: 0 20px;
+      top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 16px);
+      border: 0; border-radius: 99px; background: var(--ink); color: var(--paper);
+      font: 500 12px 'DM Mono', monospace; cursor: pointer; touch-action: manipulation;
+    }
+    #next-btn[hidden] { display: none; }
+    @media (max-width: 599px) {
+      /* Three sides and the button share one row */
+      #next-btn { right: 8px; padding: 0 14px; font-size: 11px; }
+      #next-btn:not([hidden]) ~ #side-switch { left: 8px; transform: none; }
+      #next-btn:not([hidden]) ~ #side-switch button:not([hidden]) { padding: 0 9px; gap: 5px; font-size: 11px; }
+    }
+
+    /* Where is this card going? */
+    #send-modal { z-index: 10001; }
+    #send-modal .modal { max-width: 400px; }
+    .send-option {
+      display: block; width: 100%; margin-bottom: 10px; padding: 16px; text-align: left;
+      border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper);
+      color: var(--ink); font: 400 12px/1.5 'DM Mono', monospace; cursor: pointer; touch-action: manipulation;
+    }
+    .send-option:hover, .send-option[aria-pressed="true"] { border-color: var(--ink); }
+    .send-option b { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+    .send-option span:last-child { color: #78716c; }
+
+    /* Preview */
+    #preview-screen {
+      position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column;
+      background: var(--paper-mid); color: var(--ink); font: 400 12px 'DM Mono', monospace;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    #preview-screen[hidden] { display: none; }
+    #preview-screen button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+    .pv-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 16px; }
+    .pv-head h2 { justify-self: end; font-size: 12px; font-weight: 500; color: #57534e; }
+    #pv-edit { justify-self: start; min-width: 72px; min-height: 42px; border: 1px solid var(--border); border-radius: 99px; background: var(--paper); font-weight: 500; }
+    #pv-switch { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--paper-warm); border: 1px solid var(--border); }
+    #pv-switch button { min-height: 34px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--ink-soft); font-weight: 500; }
+    #pv-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    #pv-side { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+    #pv-side svg { display: block; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.12), 0 8px 24px rgba(28,25,23,0.12); }
+    @media (max-width: 599px) {
+      .pv-head { display: flex; justify-content: space-between; padding: 10px 8px; }
+      .pv-head h2 { display: none; }
+      #pv-edit { min-width: 62px; }
+      #pv-switch button { padding: 0 12px; font-size: 11px; }
+    }
+    .pv-foot { padding: 12px 16px 20px; text-align: center; line-height: 1.6; }
+    .pv-foot p + p { margin-top: 2px; }
+    #preview-screen .pv-link { padding: 8px 4px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
 
     /* The fold down the middle of the inside. Shown on screen only */
     #foldGuide {
@@ -1145,7 +1198,7 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v216</div>
+      <div id="app-version" hidden>v217</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select cards" hidden>
@@ -1256,10 +1309,27 @@
 <div id="undo-toast" role="status" hidden><span></span><button>Undo</button></div>
 <div id="zoom-indicator">100%</div>
 <button id="zoom-reset">Reset zoom</button>
+<button id="next-btn" hidden>Next</button>
 <div id="side-switch" role="group" aria-label="Side of the card" hidden>
   <button data-side="cover" aria-pressed="true"><span class="side-dot"></span>Front</button>
   <button data-side="inside" aria-pressed="false"><span class="side-dot"></span>Inside</button>
   <button data-side="envelope" aria-pressed="false"><span class="side-dot"></span>Envelope</button>
+</div>
+<!-- Where is this card going? -->
+<div class="modal-backdrop" id="send-modal" role="dialog" aria-modal="true" aria-labelledby="send-title" inert>
+  <div class="modal">
+    <div class="modal-title" id="send-title">Where is this card going?</div>
+    <button class="send-option" data-send="someone"><b><span>Mail it to someone</span><span class="send-price"></span></b><span>Your handwriting on the envelope, stamped and mailed for you.</span></button>
+    <button class="send-option" data-send="home"><b><span>Send it to me</span><span>Included</span></b><span>Comes with a blank white envelope.</span></button>
+    <div class="modal-btns"><button class="modal-btn" id="send-cancel">Not yet</button></div>
+  </div>
+</div>
+
+<!-- Preview -->
+<div id="preview-screen" role="dialog" aria-modal="true" aria-labelledby="pv-title" hidden>
+  <div class="pv-head"><button id="pv-edit">Edit</button><div id="pv-switch" role="group" aria-label="Side to preview"></div><h2 id="pv-title">Preview</h2></div>
+  <div id="pv-side"></div>
+  <div class="pv-foot" id="pv-foot"></div>
 </div>
 <div id="update-toast">Update available — tap to reload</div>
 
@@ -1534,7 +1604,7 @@ document.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventD
 document.addEventListener('keydown', e => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
   if (!document.getElementById('session-screen').classList.contains('hidden')) return;
-  if (document.getElementById('name-modal').classList.contains('open')) return;
+  if (document.getElementById('name-modal').classList.contains('open') || sendModal.classList.contains('open') || !previewScreen.hidden) return;
   if (e.key === '=' || e.key === '+') zoomStep(1);
   else if (e.key === '-' || e.key === '_') zoomStep(-1);
   else if (e.key === '0') { resetZoom(true); showZoomIndicator(); }
@@ -2155,15 +2225,16 @@ function eraseAt(pos) {
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * len;
         const pt = el.getPointAtLength(t);
-        pts.push({ x: pt.x, y: pt.y, erased: Math.hypot(pt.x - pos.x, pt.y - pos.y) < r });
+        pts.push({ x: pt.x, y: pt.y, at: i / steps, erased: Math.hypot(pt.x - pos.x, pt.y - pos.y) < r });
       }
 
       // If nothing was erased, skip
       if (!pts.some(p => p.erased)) continue;
 
-      // Remove original stroke from DOM and state
+      // What's left takes the original's place in the order, so playback and layering don't jump
+      const at = strokes.indexOf(el), before = el.nextSibling;
       el.remove();
-      strokes = strokes.filter(s => s !== el);
+      if (at >= 0) strokes.splice(at, 1);
       scheduleAutoSave();
 
       // Split surviving points into contiguous segments
@@ -2183,6 +2254,8 @@ function eraseAt(pos) {
       const strokeColor   = el.getAttribute('stroke');
       const strokeWidth   = el.getAttribute('stroke-width');
       const strokeOpacity = el.getAttribute('opacity') || '1';
+      const t0 = Number(el.dataset.t0), t1 = Number(el.dataset.t1); // when the original was drawn
+      const pieces = [];
 
       for (const s of segments) {
         let d = `M ${s[0].x} ${s[0].y}`;
@@ -2201,9 +2274,15 @@ function eraseAt(pos) {
         newPath.setAttribute('stroke-linejoin', 'round');
         newPath.setAttribute('opacity', strokeOpacity);
         newPath.setAttribute('d', d);
-        strokeLayer.appendChild(newPath);
-        strokes.push(newPath);
+        // Each piece keeps its share of the original's drawing time
+        if (t0 && t1) {
+          newPath.dataset.t0 = Math.round(t0 + (t1 - t0) * s[0].at);
+          newPath.dataset.t1 = Math.round(t0 + (t1 - t0) * s[s.length-1].at);
+        }
+        strokeLayer.insertBefore(newPath, before);
+        pieces.push(newPath);
       }
+      strokes.splice(at >= 0 ? at : strokes.length, 0, ...pieces);
     } catch(err) {}
   }
   
@@ -2541,7 +2620,7 @@ function positionFrame() {
 function applyCanvasSize(config) {
   canvasConfig = config;
   document.getElementById('side-switch').hidden = !hasInside();
-  document.querySelector('#side-switch [data-side="envelope"]').hidden = !ENVELOPES[config.id];
+  showNext();
   layoutPaper();
 }
 
@@ -2607,8 +2686,130 @@ function sideStrokes(name) { return name === side ? serializeCanvas() : sides[na
 function resetSides(insideStrokes = [], envelopeStrokes = []) {
   side = 'cover';
   sides = { cover: { strokes: [], undo: [] }, inside: { strokes: insideStrokes, undo: [] }, envelope: { strokes: envelopeStrokes, undo: [] } };
+  sendTo = null;
   showSides();
 }
+
+// ── Next: where the card is going, then the preview ──
+// 'someone': mailed in an envelope they address. 'home': sent to them with a blank envelope. null: not asked yet.
+// Only card sizes with an envelope can be ordered, so only those get the Next button.
+let sendTo = null;
+const MAIL_PRICE = '$2';
+const sendModal = document.getElementById('send-modal'), previewScreen = document.getElementById('preview-screen');
+document.querySelector('.send-price').textContent = '+' + MAIL_PRICE;
+
+const hasLines = name => name === side ? strokes.length > 0 : sides[name].strokes.length > 0;
+
+// What the Next button does from here
+function nextStep() {
+  if (!sendTo && side === 'cover' && !hasLines('inside')) return 'inside';
+  if (!hasLines('cover') && !hasLines('inside')) return 'blank';
+  if (!sendTo) return 'ask';
+  if (sendTo === 'someone' && side !== 'envelope' && !hasLines('envelope')) return 'envelope';
+  return 'preview';
+}
+
+function showNext() {
+  const btn = document.getElementById('next-btn'), canSend = !!canvasConfig && !!ENVELOPES[canvasConfig.id];
+  btn.hidden = !canSend;
+  document.querySelector('#side-switch [data-side="envelope"]').hidden = !(canSend && sendTo === 'someone');
+  if (canSend) btn.textContent = nextStep() === 'preview' ? 'Preview' : 'Next';
+}
+
+document.getElementById('next-btn').addEventListener('click', () => {
+  if (turning) return;
+  toast.classList.remove('show'); // don't leave an old message over the next screen
+  const step = nextStep();
+  if (step === 'inside' || step === 'envelope') switchSide(step);
+  else if (step === 'blank') showToast('Draw or write something first');
+  else if (step === 'ask') openSendModal();
+  else openPreview();
+});
+
+function openSendModal() {
+  closeTray();
+  sendModal.querySelectorAll('.send-option').forEach(b => b.setAttribute('aria-pressed', b.dataset.send === sendTo));
+  sendModal.inert = false;
+  sendModal.classList.add('open');
+  sendModal.querySelector('.send-option').focus({ preventScroll: true });
+}
+function closeSendModal() {
+  sendModal.classList.remove('open');
+  sendModal.inert = true;
+}
+document.getElementById('send-cancel').addEventListener('click', closeSendModal);
+sendModal.addEventListener('click', e => { if (e.target === sendModal) closeSendModal(); });
+sendModal.querySelectorAll('.send-option').forEach(b => b.addEventListener('click', async () => {
+  closeSendModal();
+  if (b.dataset.send !== sendTo) { sendTo = b.dataset.send; scheduleAutoSave(); }
+  // Lines already on the envelope are kept if they switch to sending it home, but aren't part of the order
+  if (sendTo === 'home' && side === 'envelope') await switchSide('cover');
+  showNext();
+  if (sendTo === 'someone' && !hasLines('envelope')) { closePreview(); switchSide('envelope'); }
+  else openPreview();
+}));
+
+// A still preview for now. The animated one will replace what's drawn in #pv-side
+let previewSide = 'cover';
+function openPreview() {
+  closeTray();
+  clearSelection();
+  previewScreen.hidden = false;
+  previewSide = 'cover';
+  drawPreview();
+  document.getElementById('pv-edit').focus({ preventScroll: true });
+}
+function closePreview() { previewScreen.hidden = true; }
+// Edit opens whichever side is being previewed
+document.getElementById('pv-edit').addEventListener('click', () => editFromPreview(previewSide));
+function editFromPreview(name) { closePreview(); switchSide(name); }
+
+function drawPreview() {
+  const names = { cover: 'Front', inside: 'Inside', envelope: 'Envelope' };
+  const shown = SIDES.filter(name => name !== 'envelope' || sendTo === 'someone');
+  if (!shown.includes(previewSide)) previewSide = 'cover';
+  document.getElementById('pv-switch').replaceChildren(...shown.map(name => {
+    const b = document.createElement('button');
+    b.textContent = names[name];
+    b.dataset.side = name;
+    b.setAttribute('aria-pressed', name === previewSide);
+    b.addEventListener('click', () => { previewSide = name; drawPreview(); document.querySelector(`#pv-switch [data-side="${name}"]`).focus({ preventScroll: true }); });
+    return b;
+  }));
+
+  // What to put in the notes first, so the space left for the pictures is known
+  const foot = document.getElementById('pv-foot');
+  const line = (text, label, onClick) => {
+    const p = document.createElement('p'), b = document.createElement('button');
+    b.className = 'pv-link'; b.textContent = label; b.addEventListener('click', onClick);
+    p.append(text + ' ', b);
+    return p;
+  };
+  foot.replaceChildren(line(sendTo === 'someone' ? `Mailing to someone, +${MAIL_PRICE}` : 'Sending to you, with a blank white envelope', 'Change', openSendModal));
+  for (const name of shown) if (!hasLines(name)) {
+    foot.append(line(name === 'envelope' ? 'The envelope has no address yet.' : `The ${names[name].toLowerCase()} is blank.`, name === 'envelope' ? 'Write it' : 'Add something', () => editFromPreview(name)));
+  }
+
+  // The side being previewed, as large as fits
+  const box = document.getElementById('pv-side'), { w, h } = paperSize(previewSide);
+  const scale = Math.max(10, Math.min((box.clientWidth - 32) / w, (box.clientHeight - 24) / h));
+  box.innerHTML = `<svg role="img" aria-label="${names[previewSide]}" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w * DPI} ${h * DPI}"></svg>`;
+  const pic = box.firstChild;
+  pic.style.background = canvasColor;
+  if (previewSide === 'inside') addShape(pic, 'line', { x1: w * DPI / 2, x2: w * DPI / 2, y1: 0, y2: h * DPI, stroke: '#8a8178', 'stroke-opacity': 0.35, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' });
+  for (const k of sideStrokes(previewSide)) addShape(pic, 'path', { d: k.d, fill: 'none', stroke: k.stroke, 'stroke-width': k.width, opacity: k.opacity, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+}
+function addShape(parent, tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  parent.appendChild(el);
+}
+window.addEventListener('resize', () => { if (!previewScreen.hidden) drawPreview(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (sendModal.classList.contains('open')) closeSendModal();
+  else if (!previewScreen.hidden) closePreview();
+});
 
 function showSides() {
   document.querySelectorAll('#side-switch button').forEach(btn => {
@@ -3292,6 +3493,7 @@ function getLayerMap() {
 function updateUI() {
   updateMarginGuide();
   showSides();
+  showNext();
   // Enable/disable undo button based on stack
   document.querySelectorAll('#undoTablet, #mb-undo-btn').forEach(btn => { btn.disabled = undoStack.length === 0; });
   const map = getLayerMap();
@@ -3373,6 +3575,7 @@ async function restoreRescue() {
         sess.strokes = rescue.strokes;
         if (rescue.inside) sess.inside = { strokes: rescue.inside };
         if (rescue.envelope) sess.envelope = { strokes: rescue.envelope };
+        if (rescue.sendTo) sess.sendTo = rescue.sendTo;
         sess.canvasColor = rescue.canvasColor;
         sess.updatedAt = rescue.savedAt;
       });
@@ -3682,6 +3885,8 @@ async function openSession(id) {
   // Apply canvas config if saved
   const config = sess.canvasConfig || CANVAS_SIZES.a1;
   resetSides(sess.inside?.strokes, sess.envelope?.strokes);
+  // Cards from before v217 weren't asked; if they already have an envelope, they're being mailed
+  sendTo = sess.sendTo || (sess.envelope?.strokes?.length ? 'someone' : null);
   applyCanvasSize(config);
 
   deserializeCanvas(sess.strokes);
@@ -3724,6 +3929,7 @@ async function doSaveSession(name) {
       sess.strokes = sideStrokes('cover');
       sess.inside = { strokes: sideStrokes('inside') };
       sess.envelope = { strokes: sideStrokes('envelope') };
+      sess.sendTo = sendTo;
       sess.canvasConfig = canvasConfig;
       sess.canvasColor = canvasColor;
       sess.updatedAt = Date.now();
@@ -3741,6 +3947,7 @@ async function doSaveSession(name) {
       strokes: sideStrokes('cover'),
       inside: { strokes: sideStrokes('inside') },
       envelope: { strokes: sideStrokes('envelope') },
+      sendTo,
       canvasConfig: canvasConfig,
       canvasColor: canvasColor,
       createdAt: Date.now(),
@@ -3776,12 +3983,13 @@ async function flushAutoSave() {
   if (!hasUnsavedChanges || !currentSessionId) return true;
   cancelAutoSave();
   // Snapshot before the first await, while the canvas still belongs to this session
-  const id = currentSessionId, cover = sideStrokes('cover'), inside = sideStrokes('inside'), envelope = sideStrokes('envelope'), color = canvasColor;
+  const id = currentSessionId, cover = sideStrokes('cover'), inside = sideStrokes('inside'), envelope = sideStrokes('envelope'), going = sendTo, color = canvasColor;
   try {
     await idbUpdate(id, sess => {
       sess.strokes = cover;
       sess.inside = { strokes: inside };
       sess.envelope = { strokes: envelope };
+      sess.sendTo = going;
       sess.canvasColor = color;
       sess.updatedAt = Date.now();
     });
@@ -3802,7 +4010,7 @@ function saveOnLeave() {
   if (!hasUnsavedChanges || !currentSessionId) return;
   try {
     localStorage.setItem('uniglyph_rescue', JSON.stringify({
-      id: currentSessionId, strokes: sideStrokes('cover'), inside: sideStrokes('inside'), envelope: sideStrokes('envelope'), canvasColor, savedAt: Date.now()
+      id: currentSessionId, strokes: sideStrokes('cover'), inside: sideStrokes('inside'), envelope: sideStrokes('envelope'), sendTo, canvasColor, savedAt: Date.now()
     }));
   } catch (err) { /* too big for localStorage: rely on the normal save */ }
   flushAutoSave();
