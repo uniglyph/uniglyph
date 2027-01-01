@@ -221,21 +221,30 @@
     #preview-screen[hidden] { display: none; }
     #preview-screen button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
     .pv-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 16px; }
-    .pv-head h2 { justify-self: end; font-size: 12px; font-weight: 500; color: #57534e; }
+    #preview-screen #pv-cart { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: calc(env(safe-area-inset-right, 0px) + 16px); min-height: 42px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 500; }
     #pv-edit { justify-self: start; min-width: 72px; min-height: 42px; border: 1px solid var(--border); border-radius: 99px; background: var(--paper); font-weight: 500; }
     #pv-switch { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--paper-warm); border: 1px solid var(--border); }
     #pv-switch button { min-height: 34px; padding: 0 16px; border: 0; border-radius: 99px; background: transparent; color: var(--ink-soft); font-weight: 500; }
     #pv-switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .pv-foot { padding: 12px 16px 20px; text-align: center; line-height: 1.6; }
     #pv-side { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-    #pv-side svg { display: block; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.12), 0 8px 24px rgba(28,25,23,0.12); }
+    #pv-card { position: relative; overflow: hidden; border-radius: 2px; box-shadow: 0 1px 2px rgba(28,25,23,0.12), 0 8px 24px rgba(28,25,23,0.12); }
     @media (max-width: 599px) {
       .pv-head { display: flex; justify-content: space-between; padding: 10px 8px; }
-      .pv-head h2 { display: none; }
+      /* Not enough room beside the switch, so it goes along the bottom */
+      #preview-screen #pv-cart { position: static; flex-shrink: 0; margin: 0 16px 20px; min-height: 48px; }
+      .pv-foot { padding-bottom: 12px; }
       #pv-edit { min-width: 62px; }
       #pv-switch button { padding: 0 12px; font-size: 11px; }
     }
-    .pv-foot { padding: 12px 16px 20px; text-align: center; line-height: 1.6; }
     .pv-foot p + p { margin-top: 2px; }
+    #pv-card canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #pv-fold { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; margin-left: -0.5px; background: rgba(138,129,120,0.35); }
+    .pv-base { position: relative; }
+    #preview-screen #pv-play { position: absolute; right: 16px; top: 4px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; background: var(--paper); }
+    #preview-screen #pv-play[hidden] { display: none; }
+    #pv-play svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+    .pv-foot { padding-left: 70px; padding-right: 70px; }
     #preview-screen .pv-link { padding: 8px 4px; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
 
     /* The fold down the middle of the inside. Shown on screen only */
@@ -1198,7 +1207,7 @@
   <path class="logo-fill-light" d="M95.81,20.51c.69-.29,1.25-.51,1.89-.75.52,1.1,1.79,1.58,1.71,2.96-.1,1.84-.19,3.67-1.31,5.25-.83,1.16-1.39,1.36-2.58,1.01-1.39-.41-1.66-.77-1.68-2.32,0-.95-.04-1.91.04-2.85.11-1.32.48-2.55,1.93-3.29Z"/>
   <path class="logo-fill-light" d="M157.59,22.02c1.31-.58,2.44-1.27,4.13-.73.2,1.29.42,2.72.63,4.07-2.59,1.17-4.58.84-6.24-.94.15-.92.4-1.81,1.47-2.41Z"/>
 </svg>
-      <div id="app-version" hidden>v217</div>
+      <div id="app-version" hidden>v218</div>
     </div>
     <div class="ss-actions" id="ss-actions">
       <button class="ss-new-btn secondary" id="ss-select-btn" aria-label="Select cards" hidden>
@@ -1326,10 +1335,11 @@
 </div>
 
 <!-- Preview -->
-<div id="preview-screen" role="dialog" aria-modal="true" aria-labelledby="pv-title" hidden>
-  <div class="pv-head"><button id="pv-edit">Edit</button><div id="pv-switch" role="group" aria-label="Side to preview"></div><h2 id="pv-title">Preview</h2></div>
+<div id="preview-screen" role="dialog" aria-modal="true" aria-label="Preview" hidden>
+  <div class="pv-head"><button id="pv-edit">Edit</button><div id="pv-switch" role="group" aria-label="Side to preview"></div></div>
   <div id="pv-side"></div>
-  <div class="pv-foot" id="pv-foot"></div>
+  <div class="pv-base"><div class="pv-foot" id="pv-foot"></div><button id="pv-play" hidden></button></div>
+  <button id="pv-cart">Add to Cart</button>
 </div>
 <div id="update-toast">Update available — tap to reload</div>
 
@@ -2749,7 +2759,6 @@ sendModal.querySelectorAll('.send-option').forEach(b => b.addEventListener('clic
   else openPreview();
 }));
 
-// A still preview for now. The animated one will replace what's drawn in #pv-side
 let previewSide = 'cover';
 function openPreview() {
   closeTray();
@@ -2757,13 +2766,16 @@ function openPreview() {
   previewScreen.hidden = false;
   previewSide = 'cover';
   drawPreview();
+  startPlayback();
   document.getElementById('pv-edit').focus({ preventScroll: true });
 }
-function closePreview() { previewScreen.hidden = true; }
+function closePreview() { previewScreen.hidden = true; stopPlayback(); }
 // Edit opens whichever side is being previewed
 document.getElementById('pv-edit').addEventListener('click', () => editFromPreview(previewSide));
 function editFromPreview(name) { closePreview(); switchSide(name); }
 
+// Stand-in until checkout is built
+document.getElementById('pv-cart').addEventListener('click', () => showToast("Ordering isn't ready yet"));
 function drawPreview() {
   const names = { cover: 'Front', inside: 'Inside', envelope: 'Envelope' };
   const shown = SIDES.filter(name => name !== 'envelope' || sendTo === 'someone');
@@ -2773,7 +2785,7 @@ function drawPreview() {
     b.textContent = names[name];
     b.dataset.side = name;
     b.setAttribute('aria-pressed', name === previewSide);
-    b.addEventListener('click', () => { previewSide = name; drawPreview(); document.querySelector(`#pv-switch [data-side="${name}"]`).focus({ preventScroll: true }); });
+    b.addEventListener('click', () => { previewSide = name; drawPreview(); startPlayback(); document.querySelector(`#pv-switch [data-side="${name}"]`).focus({ preventScroll: true }); });
     return b;
   }));
 
@@ -2793,16 +2805,89 @@ function drawPreview() {
   // The side being previewed, as large as fits
   const box = document.getElementById('pv-side'), { w, h } = paperSize(previewSide);
   const scale = Math.max(10, Math.min((box.clientWidth - 32) / w, (box.clientHeight - 24) / h));
-  box.innerHTML = `<svg role="img" aria-label="${names[previewSide]}" width="${w * scale}" height="${h * scale}" viewBox="0 0 ${w * DPI} ${h * DPI}"></svg>`;
-  const pic = box.firstChild;
-  pic.style.background = canvasColor;
-  if (previewSide === 'inside') addShape(pic, 'line', { x1: w * DPI / 2, x2: w * DPI / 2, y1: 0, y2: h * DPI, stroke: '#8a8178', 'stroke-opacity': 0.35, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke' });
-  for (const k of sideStrokes(previewSide)) addShape(pic, 'path', { d: k.d, fill: 'none', stroke: k.stroke, 'stroke-width': k.width, opacity: k.opacity, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), cw = w * scale, ch = h * scale;
+  const card = document.createElement('div');
+  card.id = 'pv-card';
+  card.setAttribute('role', 'img');
+  card.setAttribute('aria-label', names[previewSide]);
+  card.style.cssText = `width:${cw}px;height:${ch}px;background:${canvasColor}`;
+  if (previewSide === 'inside') { const fold = document.createElement('div'); fold.id = 'pv-fold'; card.append(fold); }
+  // Finished lines stay on the first layer; only the line being drawn is redrawn, on the second
+  player.ink = ['done', 'now'].map(() => {
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+    g.scale(c.width / (w * DPI), c.height / (h * DPI));
+    g.lineCap = g.lineJoin = 'round';
+    card.append(c);
+    return g;
+  });
+  box.replaceChildren(card);
+  player.w = w * DPI; player.h = h * DPI;
+  player.drawn = 0;
+  if (player.lines.length) paintPlayback();
 }
-function addShape(parent, tag, attrs) {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  parent.appendChild(el);
+
+// ── Preview playback: the side draws itself in the order and at the pace it was drawn ──
+const PLAY_MAX_MS = 8000;  // long drawings are sped up to fit
+const PLAY_HOLD_MS = 4000; // then the finished side stays up before it starts again
+const player = { lines: [], ink: [], total: 0, time: 0, drawn: 0, playing: false, frame: 0, last: 0, w: 0, h: 0 };
+const PLAY_ICONS = { play: '<path d="M4 2.5v11l9.5-5.5z"/>', pause: '<path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/>' };
+
+function startPlayback() {
+  stopPlayback();
+  const probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const lines = sideStrokes(previewSide).map(k => {
+    probe.setAttribute('d', k.d);
+    return { ...k, path: new Path2D(k.d), len: probe.getTotalLength(), ms: k.t0 && k.t1 ? Math.max(k.t1 - k.t0, 50) : 300 };
+  });
+  const sum = lines.reduce((n, l) => n + l.ms, 0), speed = Math.min(1, PLAY_MAX_MS / (sum || 1));
+  let at = 0;
+  for (const l of lines) { l.start = at; at += l.ms * speed; l.end = at; }
+  Object.assign(player, { lines, total: at, time: 0, drawn: 0 });
+  // People who ask their device for less motion see the finished side, and can still press play
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) player.time = at;
+  document.getElementById('pv-play').hidden = !lines.length;
+  clearInk();
+  paintPlayback();
+  setPlaying(lines.length > 0 && !still);
+}
+function stopPlayback() { cancelAnimationFrame(player.frame); player.playing = false; player.lines = []; }
+function setPlaying(on) {
+  cancelAnimationFrame(player.frame);
+  player.playing = on;
+  player.last = 0;
+  const b = document.getElementById('pv-play');
+  b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${PLAY_ICONS[on ? 'pause' : 'play']}</svg>`;
+  if (on) player.frame = requestAnimationFrame(tickPlayback);
+}
+document.getElementById('pv-play').addEventListener('click', () => {
+  if (!player.playing && player.time >= player.total) { player.time = 0; player.drawn = 0; clearInk(); }
+  setPlaying(!player.playing);
+});
+function tickPlayback(now) {
+  // Capped so it waits, rather than jumps ahead, while the tab is hidden
+  const step = player.last ? Math.min(now - player.last, 100) : 0;
+  player.last = now;
+  if (!sendModal.classList.contains('open')) {
+    const finished = player.time >= player.total;
+    player.time += step;
+    if (player.time >= player.total + PLAY_HOLD_MS) { player.time = 0; player.drawn = 0; clearInk(); }
+    else if (!finished) paintPlayback();
+  }
+  player.frame = requestAnimationFrame(tickPlayback);
+}
+function clearInk(layers = player.ink) { layers.forEach(g => g.clearRect(0, 0, player.w, player.h)); }
+function paintPlayback() {
+  const [done, now] = player.ink, { lines, time } = player;
+  const ink = (g, l) => { g.globalAlpha = Number(l.opacity) || 1; g.strokeStyle = l.stroke; g.lineWidth = Number(l.width); g.stroke(l.path); };
+  clearInk([now]);
+  while (player.drawn < lines.length && lines[player.drawn].end <= time + 0.01) ink(done, lines[player.drawn++]);
+  const l = lines[player.drawn];
+  if (!l || time <= l.start) return;
+  now.setLineDash([l.len * (time - l.start) / (l.end - l.start), l.len + 10]);
+  ink(now, l);
 }
 window.addEventListener('resize', () => { if (!previewScreen.hidden) drawPreview(); });
 document.addEventListener('keydown', e => {
